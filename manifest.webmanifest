@@ -1,0 +1,15 @@
+{
+  "name": "Séria – tréningový denník",
+  "short_name": "Séria",
+  "description": "Osobný tréningový denník, ktorý funguje offline.",
+  "lang": "sk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101211",
+  "theme_color": "#101211",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
