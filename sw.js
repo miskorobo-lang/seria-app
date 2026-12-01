@@ -1,5 +1,5 @@
-const CACHE = "seria-static-v3";
-const FILES = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./icon.svg"];
+const CACHE = "seria-static-v4";
+const FILES = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./icon.svg", "./assets/leg-press.jpg", "./assets/chest-press.jpg", "./assets/romanian-deadlift.jpg", "./assets/lat-pulldown.jpg", "./assets/dead-bug.jpg", "./assets/seated-row.jpg", "./assets/goblet-squat.jpg", "./assets/shoulder-press.jpg", "./assets/hip-thrust.jpg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)));
   self.skipWaiting();

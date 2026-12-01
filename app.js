@@ -19,9 +19,28 @@ const LIBRARY = [
   ["Výpony na lýtka v stoji", "Lýtka", ["Výpony v sede", "Výpony na leg presse"]],
   ["Dead bug", "Stred tela", ["Plank", "Pallof press"]],
   ["Goblet drep", "Nohy", ["Leg press", "Drep na multipresse"]],
+  ["Pallof press", "Stred tela", ["Dead bug", "Plank"]],
+  ["Tlaky s jednoručkami nad hlavu", "Ramená", ["Tlaky na ramená na stroji", "Upažovanie s jednoručkami"]],
+  ["Upažovanie na kladke", "Ramená", ["Upažovanie s jednoručkami", "Upažovanie na stroji"]],
+  ["Upažovanie na stroji", "Ramená", ["Upažovanie s jednoručkami", "Upažovanie na kladke"]],
+  ["Glute bridge", "Sedacie svaly", ["Hip thrust", "Rumunský mŕtvy ťah s jednoručkami"]],
+  ["Tlaky s jednoručkami na lavičke", "Prsia", ["Tlaky na stroji na prsia", "Kliky"]],
+  ["Kliky", "Prsia", ["Tlaky na stroji na prsia", "Tlaky na šikmej lavičke s jednoručkami"]],
+  ["Tlaky na šikmom stroji", "Prsia", ["Tlaky na šikmej lavičke s jednoručkami", "Kliky"]],
+  ["Príťahy jednoručky", "Chrbát", ["Príťahy v sede na kladke", "Príťahy na stroji s oporou hrudníka"]],
+  ["Tricepsové extenzie nad hlavou", "Ruky", ["Tricepsové stláčanie kladky", "Úzke kliky"]],
+  ["Úzke kliky", "Ruky", ["Tricepsové stláčanie kladky", "Tricepsové extenzie nad hlavou"]],
+  ["Bicepsové zdvihy na kladke", "Ruky", ["Bicepsové zdvihy s jednoručkami", "Bicepsové zdvihy s EZ tyčou"]],
+  ["Bicepsové zdvihy s EZ tyčou", "Ruky", ["Bicepsové zdvihy s jednoručkami", "Bicepsové zdvihy na kladke"]],
+  ["Výpony v sede", "Lýtka", ["Výpony na lýtka v stoji", "Výpony na leg presse"]],
+  ["Výpony na leg presse", "Lýtka", ["Výpony na lýtka v stoji", "Výpony v sede"]],
+  ["Plank", "Stred tela", ["Dead bug", "Pallof press"]],
+  ["Výpady", "Nohy", ["Bulharský drep", "Výstupy na lavičku"]],
+  ["Bulharský drep", "Nohy", ["Výpady", "Leg press"]],
+  ["Výstupy na lavičku", "Nohy", ["Výpady", "Leg press"]],
   ["Drep na multipresse", "Nohy", ["Leg press", "Goblet drep"]],
-  ["Zakopávanie v ľahu", "Zadná strana nôh", ["Zakopávanie v sede", "Rumunský mŕtvy ťah s jednoručkami"]],
-  ["Pallof press", "Stred tela", ["Dead bug", "Plank"]]
+  ["Príťahy hornej kladky úzkym úchopom", "Chrbát", ["Sťahovanie kladky na chrbát", "Asistované zhyby"]],
+  ["Asistované zhyby", "Chrbát", ["Sťahovanie kladky na chrbát", "Príťahy hornej kladky úzkym úchopom"]]
 ].map(([name, group, alternatives]) => ({ name, group, alternatives, sets: 3, min: 8, max: 12 }));
 
 const DEFAULT_DATA = {
@@ -121,7 +140,7 @@ function pageHeader(title, eyebrow = "SILNEJŠÍ KAŽDÝ TÝŽDEŇ") {
 }
 function planCard(plan, action = "start-plan") {
   const count = plan.exercises.length, word = count === 1 ? "cvik" : count < 5 ? "cviky" : "cvikov";
-  return `<button class="plan-card" data-action="${action}" data-id="${esc(plan.id)}" ${count ? "" : "disabled"}><span class="plan-badge">${esc(plan.title.slice(0, 1).toUpperCase())}</span><span class="plan-copy"><strong>${esc(plan.title)}</strong><small>${count ? `${count} ${word} · približne 60–75 min` : "Pridaj cviky v úprave tréningu"}</small><small>${esc(plan.subtitle)}</small></span><span class="arrow">↗</span></button>`;
+  return `<button class="plan-card" data-action="${action}" data-id="${esc(plan.id)}" ${count ? "" : "disabled"}><span class="plan-badge">${esc(plan.title.slice(0, 1).toUpperCase())}</span><span class="plan-copy"><strong>${esc(plan.title)}</strong><small>${count ? `${count} ${word}` : "Pridaj cviky v úprave tréningu"}</small><small>${esc(plan.subtitle)}</small></span><span class="arrow">↗</span></button>`;
 }
 function renderHome() {
   return `<section class="page">${pageHeader("Tvoj tréning")}
@@ -130,15 +149,15 @@ function renderHome() {
       <article class="card metric"><div class="label">TENTO TÝŽDEŇ</div><strong>${recordsThisWeek()} / 2</strong><div class="hint">tréningy</div></article>
       <article class="card metric"><div class="label">ZÁZNAMOV</div><strong>${data.records.length}</strong><div class="hint">dokončených tréningov</div></article>
     </div>
-    <section class="section"><p class="section-title">VYBER TRÉNING</p><div class="plan-list">${data.plans.map(plan => planCard(plan)).join("")}</div></section>
+    <section class="section"><p class="section-title">VYBER TRÉNING</p>${data.plans.length ? `<div class="plan-list">${data.plans.map(plan => planCard(plan)).join("")}</div>` : `<div class="empty">Zatiaľ nemáš žiadny tréning. Vytvor si vlastný alebo si ho nechaj navrhnúť.</div>`}<div class="button-row section"><button class="button primary" data-action="create-plan">＋ Vlastný tréning</button><button class="button secondary" data-action="generate-plan">✦ Navrhnúť tréning</button></div></section>
     <section class="section"><p class="section-title">TVOJ POSTUP</p><article class="card callout">Zapisuj každú sériu. Pri ďalšom tréningu uvidíš posledné váhy a návrh, ako napredovať.</article></section>
   </section>`;
 }
 function renderPlans() {
   return `<section class="page">${pageHeader("Moje tréningy", "TVOJE TRÉNINGY")}
     <p class="intro">Uprav existujúci plán alebo si vytvor vlastný tréning podľa seba.</p>
-    <div class="plan-list">${data.plans.map(plan => `<div>${planCard(plan)}<button class="button secondary full" data-action="edit-plan" data-id="${esc(plan.id)}">↔&nbsp; Upraviť tréning</button></div>`).join("")}</div>
-    <button class="button primary full section" data-action="create-plan">＋ Vytvoriť tréning</button>
+    ${data.plans.length ? `<div class="plan-list">${data.plans.map(plan => `<div class="plan-item">${planCard(plan)}<div class="button-row"><button class="button secondary" data-action="edit-plan" data-id="${esc(plan.id)}">Upraviť</button><button class="button danger" data-action="delete-plan" data-id="${esc(plan.id)}">Odstrániť</button></div></div>`).join("")}</div>` : `<div class="empty">Zatiaľ tu nemáš žiadne tréningy.</div>`}
+    <div class="button-row section"><button class="button primary" data-action="create-plan">＋ Vlastný tréning</button><button class="button secondary" data-action="generate-plan">✦ Navrhnúť tréning</button></div>
   </section>`;
 }
 function exInfo(name) { return LIBRARY.find(item => item.name === name) || data.customExercises.find(item => item.id === name) || { name, group: "Vlastný cvik", alternatives: [], sets: 3, min: 8, max: 12 }; }
@@ -186,89 +205,31 @@ const EXERCISE_GUIDES = {
   "Výstupy na lavičku": ["Stehná, sedacie svaly", "Postav sa pred nízku stabilnú lavičku a celé chodidlo polož na ňu.", "Zatlač cez prednú nohu, vystúp hore a pomaly zostúp späť.", "Neodrážaj sa zadnou nohou; zvoľ výšku, na ktorú vystúpiš bez straty rovnováhy."],
   "Plank": ["Stred tela", "Opri sa o predlaktia a špičky, lakte maj pod ramenami.", "Spevni brucho a sedacie svaly, telo drž v jednej línii a pokojne dýchaj.", "Ak sa prehýba chrbát, skráť výdrž alebo opri kolená."]
 };
-function illustrationKind(name) {
-  const text = `${nameLabel(name)} ${exInfo(name).group}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (/leg press/.test(text)) return "legpress";
-  if (/predkop|zakop/.test(text)) return "legmachine";
-  if (/dead bug|mrtvy chrobak|pallof|plank|doska|core|bruch/.test(text)) return "core";
-  if (/hip thrust|glute bridge|mostik|sedacie/.test(text)) return "bridge";
-  if (/rumunsky|mrtvy tah|hinge|zadne stehna/.test(text)) return "hinge";
-  if (/vypad|bulharsky|vystup|lunge/.test(text)) return "lunge";
-  if (/predkop|zakop|leg press|nohy|steh/.test(text)) return "legs";
-  if (/triceps|extenzi/.test(text)) return "triceps";
-  if (/biceps|zdvih/.test(text)) return "curl";
-  if (/lytk|calf/.test(text)) return "calf";
-  if (/upaz|ramen|shoulder/.test(text)) return "raise";
-  if (/pritia|siah|zhyb|row|chrb/.test(text)) return "row";
-  if (/tlak|klik|prs/.test(text)) return "press";
-  if (/ruky|triceps/.test(text)) return "curl";
-  if (/prsia/.test(text)) return "press";
-  if (/chrb/.test(text)) return "row";
-  if (/ramena/.test(text)) return "raise";
-  if (/sedacie/.test(text)) return "bridge";
-  return "squat";
+function exerciseImage(name) {
+  const text = `${name} ${nameLabel(name)}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/leg press/.test(text)) return "leg-press.jpg";
+  if (/goblet drep|drep na multipresse|bulharsky drep|vypad|vystup na lavicku/.test(text)) return "goblet-squat.jpg";
+  if (/dead bug|mrtvy chrobak/.test(text)) return "dead-bug.jpg";
+  if (/hip thrust|glute bridge|mostik/.test(text)) return "hip-thrust.jpg";
+  if (/rumunsky|mrtvy tah|hinge|zadne stehna/.test(text)) return "romanian-deadlift.jpg";
+  if (/tlak.*ramen|ramen.*tlak|shoulder/.test(text)) return "shoulder-press.jpg";
+  if (/stahovanie kladky|zhyby|zhyb|hornej kladky/.test(text)) return "lat-pulldown.jpg";
+  if (/pritahy v sede na kladke|pritahy na stroji s oporou hrudnika/.test(text)) return "seated-row.jpg";
+  if (/tlaky na stroji na prsia|tlaky na sikmej lavicke s jednoruckami|tlaky na sikmom stroji|tlaky s jednoruckami na lavicke/.test(text)) return "chest-press.jpg";
+  return null;
 }
 function exerciseIllustration(name) {
-  const kind = illustrationKind(name);
-  const layouts = {
-    legs: [[72,35,59,101,119,150,78,78],[226,43,69,101,119,150,91,91]],
-    squat: [[72,35,59,101,119,150,80,80],[226,48,71,99,124,150,90,90]],
-    hinge: [[72,35,59,101,119,150,80,80],[226,62,81,98,120,150,119,119]],
-    lunge: [[72,35,59,101,119,150,80,80],[226,47,69,104,121,150,75,75]],
-    press: [[72,35,59,101,119,150,76,76],[226,35,59,101,119,150,22,22]],
-    row: [[72,35,59,101,119,150,78,78],[226,35,59,101,119,150,78,78]],
-    raise: [[72,35,59,101,119,150,76,76],[226,35,59,101,119,150,19,19]],
-    curl: [[72,35,59,101,119,150,76,76],[226,35,59,101,119,150,76,76]],
-    triceps: [[72,35,59,101,119,150,76,76],[226,35,59,101,119,150,76,76]],
-    bridge: [[72,40,120,125,133,145,30,30],[226,40,111,113,134,145,30,30]],
-    core: [[72,43,116,124,128,140,20,20],[226,43,108,124,128,140,20,20]],
-    calf: [[72,35,59,101,119,150,78,78],[226,32,56,98,119,138,78,78]],
-    legpress: [[72,70,88,105,110,101,89,89],[226,70,88,105,91,79,89,89]],
-    legmachine: [[72,49,72,106,108,124,80,80],[226,49,72,106,108,86,80,80]]
-  };
-  const figure = (cx, p, phase) => {
-    if (kind === "legpress") {
-      const kneeY = p[4], footY = p[5];
-      return `<g fill="none" stroke="#9da69f" stroke-width="4" stroke-linecap="round"><path d="M${cx-5} 112h29 M${cx+34} 59v57 M${cx+28} 59h12 M${cx+34} 59l-14 40"/></g><circle cx="${cx-29}" cy="70" r="9"/><path d="M${cx-19} 80L${cx} 93L${cx+3} 109 M${cx-16} 83L${cx+1} 86L${cx+10} 74 M${cx+1} 86L${cx+4} 87 M${cx+3} 109L${cx+18} ${kneeY}L${cx+34} ${footY}"/>`;
-    }
-    if (kind === "legmachine") {
-      const footY = p[5];
-      return `<g fill="none" stroke="#9da69f" stroke-width="4" stroke-linecap="round"><path d="M${cx-4} 108h28v8H${cx-4} M${cx+5} 88v27 M${cx+28} 103v17"/></g><circle cx="${cx-20}" cy="49" r="9"/><path d="M${cx-11} 59L${cx+2} 76L${cx+4} 106 M${cx-8} 83L${cx+12} 91L${cx+20} 99 M${cx+4} 106L${cx+23} 108L${cx+31} ${footY}"/>`;
-    }
-    if (kind === "bridge") {
-    const [,headY, shoulderY, hipY] = p;
-      return `<circle cx="${cx-38}" cy="${headY}" r="10"/><path d="M${cx-26} ${shoulderY} L${cx-4} ${hipY} L${cx+23} 132 M${cx-4} ${hipY} L${cx+22} 145 M${cx-24} ${shoulderY} L${cx-35} 133 M${cx-24} ${shoulderY} L${cx-12} 136"/>`;
-    }
-    if (kind === "core") {
-      const lift = phase ? 10 : 0;
-      return `<circle cx="${cx-39}" cy="116" r="10"/><path d="M${cx-28} 120 L${cx+3} 120 M${cx-8} 120 L${cx+22} ${113-lift} L${cx+38} ${93-lift} M${cx+22} ${113-lift} L${cx+34} 134 M${cx-17} 119 L${cx-27} ${88-lift} M${cx-17} 119 L${cx-4} ${88-lift} M${cx-27} ${88-lift} L${cx-34} ${78-lift} M${cx-4} ${88-lift} L${cx+2} ${78-lift}"/>`;
-    }
-    const [, headY, shoulderY, hipY, kneeY, ankleY, leftHandY, rightHandY] = p;
-    const lean = kind === "hinge" && phase ? 13 : 0;
-    const bend = kind === "squat" && phase ? 13 : kind === "lunge" && phase ? 13 : 0;
-    const elbowY = kind === "press" || kind === "raise" || kind === "triceps" ? (phase ? shoulderY-7 : shoulderY+18) : kind === "row" ? (phase ? shoulderY+15 : shoulderY+2) : kind === "curl" ? (phase ? shoulderY+13 : shoulderY+23) : shoulderY+18;
-    const handLeft = kind === "row" && !phase ? cx-51 : kind === "press" && phase ? cx-17 : kind === "raise" && phase ? cx-47 : kind === "triceps" && phase ? cx-9 : kind === "curl" && phase ? cx-12 : cx-27;
-    const handRight = kind === "row" && !phase ? cx+51 : kind === "press" && phase ? cx+17 : kind === "raise" && phase ? cx+47 : kind === "triceps" && phase ? cx+9 : kind === "curl" && phase ? cx+12 : cx+27;
-    const handActualLeftY = kind === "press" && phase ? 18 : kind === "raise" && phase ? shoulderY-22 : kind === "triceps" && phase ? 15 : kind === "curl" && phase ? elbowY-8 : kind === "row" && phase ? shoulderY+14 : kind === "hinge" && phase ? 119 : leftHandY;
-    const handActualRightY = kind === "press" && phase ? 18 : kind === "raise" && phase ? shoulderY-22 : kind === "triceps" && phase ? 15 : kind === "curl" && phase ? elbowY-8 : kind === "row" && phase ? shoulderY+14 : kind === "hinge" && phase ? 119 : rightHandY;
-    const lKneeX = kind === "lunge" && phase ? cx-18 : cx-12;
-    const rKneeX = kind === "lunge" && phase ? cx+22 : cx+12;
-    const frontKnee = kind === "lunge" && phase ? kneeY+4 : kneeY+bend;
-    return `<circle cx="${cx}" cy="${headY}" r="10"/><path d="M${cx} ${headY+12} L${cx+lean} ${shoulderY} L${cx} ${hipY} M${cx+lean} ${shoulderY+2} L${cx-19} ${elbowY} L${handLeft} ${handActualLeftY} M${cx+lean} ${shoulderY+2} L${cx+19} ${elbowY} L${handRight} ${handActualRightY} M${cx-5} ${hipY} L${lKneeX} ${frontKnee} L${cx-22} ${ankleY} M${cx+5} ${hipY} L${rKneeX} ${kind === "lunge" && phase ? kneeY-3 : kneeY+bend} L${cx+22} ${ankleY}"/>`;
-  };
-  const pair = layouts[kind];
-  const human = (cx, phase) => {
-    const p = pair[phase ? 1 : 0];
-    return `<g fill="none" stroke="#c5f43d" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">${figure(cx,p,phase)}</g>`;
-  };
-  return `<svg class="exercise-illustration" viewBox="0 0 300 180" role="img" aria-label="Ilustračná ukážka pohybu: ${esc(nameLabel(name))}"><rect x="4" y="4" width="136" height="170" rx="18" fill="#202622"/><rect x="160" y="4" width="136" height="170" rx="18" fill="#202622"/><path d="M150 80h12m-5-6 6 6-6 6" fill="none" stroke="#9da69f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${human(72,0)}${human(226,1)}<text x="72" y="164" text-anchor="middle">ZAČIATOK</text><text x="226" y="164" text-anchor="middle">POHYB</text></svg>`;
+  const image = exerciseImage(name);
+  return image
+    ? `<img class="exercise-illustration" src="./assets/${image}" alt="Dve fázy cviku ${esc(nameLabel(name))}" loading="lazy">`
+    : `<div class="exercise-image-missing"><span>Vlastný cvik</span><p>Pre tento cvik zatiaľ nie je pripravená obrázková ukážka. Nižšie nájdeš svoj textový návod.</p></div>`;
 }
 function guideFor(name) { return EXERCISE_GUIDES[name] || [exInfo(name).group, "Nastav si pohodlnú polohu a začni s ľahkou záťažou.", "Pohyb vykonávaj pomaly a plynulo v rozsahu, ktorý vieš kontrolovať.", "Ak cítiš bolesť alebo nevieš udržať techniku, prestaň a zníž záťaž."]; }
 function showExerciseInfo(name) {
   overlayBackContent = overlay.innerHTML;
   const [target, start, movement, cue] = guideFor(name);
   const alternatives = exInfo(name).alternatives || [];
-  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><p class="eyebrow">SPRIEVODCA CVIKOM</p><h2>${esc(nameLabel(name))}</h2><p class="muted small">Zapájané svaly: ${esc(target)}</p></div><button class="sheet-close" data-action="back-overlay" aria-label="Späť">‹</button></div>${exerciseIllustration(name)}<p class="muted small illustration-caption">Ilustračná ukážka pohybu</p><ol class="guide-steps"><li>${esc(start)}</li><li>${esc(movement)}</li><li>${esc(cue)}</li></ol>${alternatives.length ? `<p class="section-title">MOŽNÉ ALTERNATÍVY</p><p class="muted small">${alternatives.map(nameLabel).map(esc).join(" · ")}</p>` : ""}<button class="button primary full" data-action="back-overlay">Späť k cvikom</button></section></div>`;
+  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><p class="eyebrow">SPRIEVODCA CVIKOM</p><h2>${esc(nameLabel(name))}</h2><p class="muted small">Zapájané svaly: ${esc(target)}</p></div><button class="sheet-close" data-action="back-overlay" aria-label="Späť">‹</button></div>${exerciseIllustration(name)}<p class="muted small illustration-caption">Začiatočná poloha a vykonanie pohybu · orientačná ukážka</p><ol class="guide-steps"><li>${esc(start)}</li><li>${esc(movement)}</li><li>${esc(cue)}</li></ol>${alternatives.length ? `<p class="section-title">MOŽNÉ ALTERNATÍVY</p><p class="muted small">${alternatives.map(nameLabel).map(esc).join(" · ")}</p>` : ""}<button class="button primary full" data-action="back-overlay">Späť k cvikom</button></section></div>`;
 }
 function planEditor(planId) {
   const plan = data.plans.find(item => item.id === planId);
@@ -295,6 +256,32 @@ function exercisePicker(planId, index, mode) {
 function createPlanSheet() {
   overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Nový tréning</h2><p class="muted small">Pomenuj ho, potom si vyber cviky.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div><label class="field-label" for="new-plan-name">Názov tréningu</label><input id="new-plan-name" class="text-input" maxlength="36" placeholder="Napríklad Upper body"><button class="button primary full" style="margin-top:12px" data-action="save-new-plan">Vytvoriť tréning</button></section></div>`;
   document.querySelector("#new-plan-name")?.focus();
+}
+function generatePlanSheet() {
+  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Navrhnúť tréning</h2><p class="muted small">Vyber zameranie. Vytvorený plán potom môžeš ľubovoľne upraviť.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div><label class="field-label" for="generator-focus">Zameranie</label><select class="select" id="generator-focus"><option value="full">Celé telo (full body)</option><option value="upper">Horná časť tela</option><option value="lower">Nohy a spodná časť tela</option><option value="push">Tlakové cviky</option><option value="pull">Ťahové cviky</option><option value="core">Stred tela</option></select><label class="field-label" for="generator-name">Názov tréningu</label><input id="generator-name" class="text-input" maxlength="36" placeholder="Napríklad Full body C"><p class="notice section">Navrhne sa 3 až 6 cvikov s odporúčanými sériami a opakovaniami. Po vytvorení ich môžeš vymeniť, pridať alebo odstrániť.</p><button class="button primary full" data-action="save-generated-plan">Navrhnúť a vytvoriť</button></section></div>`;
+  document.querySelector("#generator-name")?.focus();
+}
+const GENERATOR_CHOICES = {
+  full: [["Leg press", "Goblet drep", "Drep na multipresse"], ["Tlaky na stroji na prsia", "Tlaky na šikmej lavičke s jednoručkami"], ["Sťahovanie kladky na chrbát", "Asistované zhyby"], ["Rumunský mŕtvy ťah s jednoručkami", "Zakopávanie v sede"], ["Tlaky na ramená na stroji", "Upažovanie s jednoručkami"], ["Dead bug", "Pallof press"]],
+  upper: [["Tlaky na stroji na prsia", "Tlaky na šikmej lavičke s jednoručkami"], ["Sťahovanie kladky na chrbát", "Asistované zhyby"], ["Príťahy v sede na kladke", "Príťahy na stroji s oporou hrudníka"], ["Tlaky na ramená na stroji", "Upažovanie s jednoručkami"], ["Tricepsové stláčanie kladky", "Bicepsové zdvihy s jednoručkami"], ["Dead bug", "Pallof press"]],
+  lower: [["Leg press", "Goblet drep", "Drep na multipresse"], ["Rumunský mŕtvy ťah s jednoručkami", "Zakopávanie v sede"], ["Hip thrust", "Glute bridge"], ["Predkopávanie", "Bulharský drep", "Výstupy na lavičku"], ["Výpony na lýtka v stoji", "Výpony v sede"], ["Dead bug", "Plank"]],
+  push: [["Tlaky na stroji na prsia", "Tlaky na šikmej lavičke s jednoručkami", "Kliky"], ["Tlaky na ramená na stroji", "Tlaky s jednoručkami nad hlavu"], ["Upažovanie s jednoručkami", "Upažovanie na kladke"], ["Tricepsové stláčanie kladky", "Tricepsové extenzie nad hlavou"], ["Úzke kliky", "Tlaky na šikmom stroji"]],
+  pull: [["Sťahovanie kladky na chrbát", "Asistované zhyby"], ["Príťahy v sede na kladke", "Príťahy na stroji s oporou hrudníka"], ["Príťahy jednoručky", "Príťahy hornej kladky úzkym úchopom"], ["Rumunský mŕtvy ťah s jednoručkami", "Zakopávanie v sede"], ["Bicepsové zdvihy s jednoručkami", "Bicepsové zdvihy s EZ tyčou"]],
+  core: [["Dead bug", "Plank"], ["Pallof press", "Plank"], ["Dead bug", "Pallof press"]]
+};
+function generatedExercises(focus) {
+  const used = new Set();
+  return (GENERATOR_CHOICES[focus] || GENERATOR_CHOICES.full).map(group => {
+    const options = group.filter(name => !used.has(name));
+    const choice = (options.length ? options : group)[Math.floor(Math.random() * (options.length || group.length))];
+    used.add(choice);
+    return choice;
+  });
+}
+function confirmDeletePlan(planId) {
+  const plan = data.plans.find(item => item.id === planId);
+  if (!plan) return;
+  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Odstrániť tréning?</h2><p class="muted small">Odstráni sa plán „${esc(plan.title)}“. Už dokončené tréningy zostanú v histórii.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div><div class="button-row"><button class="button ghost" data-action="close-overlay">Ponechať</button><button class="button danger" data-action="confirm-delete-plan" data-id="${esc(plan.id)}">Odstrániť plán</button></div></section></div>`;
 }
 function customExerciseSheet(planId, index, mode) {
   const groups = [...new Set(LIBRARY.map(item => item.group))];
@@ -446,11 +433,25 @@ document.addEventListener("click", event => {
   if (action === "start-plan") startSession(id);
   else if (action === "edit-plan") planEditor(id);
   else if (action === "create-plan") createPlanSheet();
+  else if (action === "generate-plan") generatePlanSheet();
+  else if (action === "delete-plan") confirmDeletePlan(id);
+  else if (action === "confirm-delete-plan") {
+    data.plans = data.plans.filter(item => item.id !== id);
+    persist(); closeOverlay(); render(); showToast("Tréning bol odstránený. História zostala zachovaná.");
+  }
   else if (action === "save-new-plan") {
     const title = document.querySelector("#new-plan-name")?.value.trim();
     if (!title) { document.querySelector("#new-plan-name")?.focus(); return; }
     const plan = { id: crypto.randomUUID(), title, subtitle: "Vlastný tréning", exercises: [] };
     data.plans.push(plan); persist(); closeOverlay(); tab = "plans"; render(); planEditor(plan.id);
+  }
+  else if (action === "save-generated-plan") {
+    const focus = document.querySelector("#generator-focus")?.value || "full";
+    const labels = { full: "Celé telo", upper: "Horná časť tela", lower: "Nohy", push: "Tlakové cviky", pull: "Ťahové cviky", core: "Stred tela" };
+    const title = document.querySelector("#generator-name")?.value.trim() || `${labels[focus] || "Tréning"} · návrh`;
+    const plan = { id: crypto.randomUUID(), title, subtitle: `Navrhnutý tréning · ${labels[focus] || "Celé telo"}`, exercises: generatedExercises(focus) };
+    data.plans.push(plan); persist(); closeOverlay(); tab = "plans"; render(); planEditor(plan.id);
+    showToast("Tréning je pripravený. Môžeš upraviť jeho cviky.");
   }
   else if (action === "save-plan-name") {
     const plan = data.plans.find(item => item.id === id), title = document.querySelector("#plan-name")?.value.trim();
