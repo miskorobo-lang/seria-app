@@ -2,18 +2,14 @@
 
 Toto je verzia ako webová aplikácia pre plochu iPhonu. Nepotrebuje App Store, Xcode ani Apple Developer Program. Po prvom otvorení sa jej súbory uložia do vyrovnávacej pamäte a tréning sa dá zapisovať aj bez internetu. Tréningové záznamy sa ukladajú v úložisku webovej aplikácie na iPhone; server dostáva iba požiadavky na samotné súbory aplikácie.
 
-## Bezplatné zverejnenie
+## Používanie na iPhone
 
-Aby Safari mohlo aplikáciu pridať na plochu a uložiť jej offline súbory, musí byť prvýkrát dostupná cez HTTPS. Jednoduchá bezplatná možnosť je GitHub Pages:
+1. Otvor [Sériu v Safari na iPhone](https://miskorobo-lang.github.io/seria-app/).
+2. Ťukni na **Zdieľať → Pridať na plochu** a pridaj ikonu **Séria**.
+3. Otvor novú ikonu pri pripojení na internet, aby sa načítali offline súbory.
+4. Potom aplikáciu môžeš spúšťať z plochy aj bez internetu.
 
-1. Vytvor na GitHube verejný repozitár, napríklad `seria-app`.
-2. Nahraj obsah tohto priečinka priamo do koreňa repozitára: `index.html`, `app.js`, `styles.css`, `manifest.webmanifest`, `sw.js` a `icon.svg`.
-3. V repozitári otvor **Settings → Pages** a nastav publikovanie z vetvy `main`, priečinka `/ (root)`.
-4. Po zverejnení otvor adresu v Safari na iPhone. Bude mať tvar `https://TVOJE-MENO.github.io/seria-app/`.
-5. V Safari ťukni na **Zdieľať → Pridať na plochu** a aplikáciu otvor novou ikonou **Séria**.
-6. Nechaj ju raz načítať pri pripojení na internet; potom je možné ju používať offline.
-
-GitHub Pages je dostupné bez poplatku vo verejných repozitároch s GitHub Free. To znamená, že zdrojový kód stránky bude verejný. Záloha tvojich tréningov nie je súčasťou repozitára a aplikácia ju naň nenahráva. GitHub uvádza, že pri návšteve Pages zaznamenáva IP adresu kvôli bezpečnosti. [GitHub Pages – dostupnosť](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) · [údaje o návštevách](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection)
+Aplikácia je zdarma hostovaná cez GitHub Pages. Repozitár a zdrojový kód sú verejné. Tréningové záznamy zostávajú v úložisku aplikácie na iPhone a stránka ich na server nenahráva. GitHub uvádza, že pri návšteve Pages zaznamenáva IP adresu kvôli bezpečnosti. [GitHub Pages – dostupnosť](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) · [údaje o návštevách](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection)
 
 ## Zálohovanie tréningov
 
