@@ -24,6 +24,7 @@ Aplikácia zároveň požiada iOS o trvalý režim úložiska. WebKit uvádza, �
 - Upraviteľné a pomenovateľné tréningy; môžeš vytvoriť nové plány aj pomenovať cviky podľa seba.
 - Katalóg cvikov s alternatívami a možnosťou pridania vlastných cvikov.
 - Záznam váhy a opakovaní pre každú sériu, pridanie alebo odobratie série a označenie rozcvičovacích sérií.
+- Časovač 90-sekundovej prestávky počas tréningu a potvrdenie pred zahodením rozpracovaných sérií.
 - Pri otvorení tréningu sa predvyplnia posledné váhy a počet sérií daného cviku.
 - Ukážkové dvojice záberov pohybu v realistickom anatomickom štýle s červeným zvýraznením zapájaných svalov pri vybraných cvikoch; pri ostatných cvikoch je dostupný textový návod.
 - Vytvorenie vlastného tréningu priamo z domovskej obrazovky, odstránenie plánov a návrh tréningu pre celé telo, hornú/spodnú časť, tlakové alebo ťahové cviky a stred tela.
@@ -32,4 +33,6 @@ Aplikácia zároveň požiada iOS o trvalý režim úložiska. WebKit uvádza, �
 - Graf váh a osobné rekordy.
 - Voliteľný týždenný záznam telesnej hmotnosti.
 - Záloha a obnova dát zo súboru.
+- Obnova zálohy najprv ukáže, koľko plánov a tréningov nahradí; skúšobné údaje sú oddelené a po ukončení skúšky sa odstránia.
+- V nastaveniach možno po potvrdení vymazať miestne údaje a vrátiť sa k dvom prednastaveným tréningom.
 - Oddelený skúšobný režim v Nastaveniach na overenie uloženia záznamov medzi týždňami; nemení skutočné tréningy.

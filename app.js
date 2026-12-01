@@ -64,6 +64,8 @@ let historyDay = new Date().toISOString().slice(0, 10);
 let persistence = "Kontrola zabezpečenia úložiska…";
 let toastTimer;
 let overlayBackContent = "";
+let pendingBackup = null;
+let restTimerHandle = null;
 
 function loadData(key = STORE_KEY) {
   try {
@@ -95,7 +97,7 @@ function persist() {
 }
 function beginTestMode() {
   testState = { enabled: true, weekShift: 0 };
-  if (!localStorage.getItem(TEST_STORE_KEY)) localStorage.setItem(TEST_STORE_KEY, JSON.stringify(structuredClone(DEFAULT_DATA)));
+  localStorage.setItem(TEST_STORE_KEY, JSON.stringify(structuredClone(DEFAULT_DATA)));
   persistTestState(); data = loadData(TEST_STORE_KEY); activeSession = null; saveActiveSession(); tab = "home"; render();
   showToast("Skúška je oddelená od tvojich tréningov.");
 }
@@ -105,7 +107,7 @@ function shiftTestWeek(amount) {
 }
 function endTestMode() {
   testState.enabled = false; testState.weekShift = 0; persistTestState();
-  activeSession = null; saveActiveSession(); data = loadData(STORE_KEY); tab = "settings"; render();
+  activeSession = null; saveActiveSession(); localStorage.removeItem(TEST_STORE_KEY); data = loadData(STORE_KEY); tab = "settings"; render();
   showToast("Zobrazené sú tvoje uložené tréningy.");
 }
 function numberValue(value) { return Number(String(value ?? "").replace(",", ".")) || 0; }
@@ -127,6 +129,21 @@ function render() {
     const target = document.querySelector("#persistence-status");
     if (target) target.textContent = persistence;
   }
+  syncRestTimer();
+}
+function syncRestTimer() {
+  clearInterval(restTimerHandle);
+  restTimerHandle = null;
+  const output = document.querySelector("#rest-countdown");
+  if (!output || !activeSession?.restEndsAt) return;
+  const update = () => {
+    const remaining = Math.max(0, Math.ceil((activeSession.restEndsAt - Date.now()) / 1000));
+    const timer = document.querySelector("#rest-countdown");
+    if (timer) timer.textContent = `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`;
+    if (!remaining) { clearInterval(restTimerHandle); restTimerHandle = null; }
+  };
+  update();
+  restTimerHandle = setInterval(update, 1000);
 }
 function recordsThisWeek() {
   const now = simulatedNow();
@@ -325,7 +342,9 @@ function renderSession() {
     <button class="add-set" data-action="add-set" data-index="${ei}">＋ Pridať sériu</button>`}
   </article>`).join("");
   const canFinish = activeSession.exercises.some(exercise => exercise.sets.some(set => set.done));
-  return `<section class="page"><div class="session-head"><p class="eyebrow">${esc(activeSession.title.toUpperCase())}${testState.enabled ? ` · TEST ${esc(testWeekLabel().toUpperCase())}` : ""}</p><h1 class="session-title">Zapisuj série</h1><p class="muted small">Váhy z posledného tréningu sa predvyplnia. Prepni „Prac.“ na „Rozc.“ pri rozcvičovacej sérii.</p></div>${rows}<button class="button primary full" data-action="finish-session" ${canFinish ? "" : "disabled"}>Dokončiť tréning</button><button class="button ghost full" style="margin-top:8px" data-action="cancel-session">Zrušiť tréning</button></section>`;
+  const remaining = activeSession.restEndsAt ? Math.max(0, Math.ceil((activeSession.restEndsAt - Date.now()) / 1000)) : 0;
+  const clock = `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`;
+  return `<section class="page"><div class="session-head"><p class="eyebrow">${esc(activeSession.title.toUpperCase())}${testState.enabled ? ` · TEST ${esc(testWeekLabel().toUpperCase())}` : ""}</p><h1 class="session-title">Zapisuj série</h1><p class="muted small">Váhy z posledného tréningu sa predvyplnia. Prepni „Prac.“ na „Rozc.“ pri rozcvičovacej sérii.</p><div class="rest-tools"><button class="button secondary" data-action="start-rest">⏱ Pauza 90 s</button><strong id="rest-countdown" aria-live="off">${activeSession.restEndsAt ? clock : ""}</strong></div></div>${rows}<button class="button primary full" data-action="finish-session" ${canFinish ? "" : "disabled"}>Dokončiť tréning</button><button class="button ghost full" style="margin-top:8px" data-action="cancel-session">Zrušiť tréning</button></section>`;
 }
 function makeSessionExercise(name) {
   const info = exInfo(name), last = previousSets(name), count = Math.max(info.sets || 3, last.length);
@@ -356,12 +375,12 @@ function renderProgress() {
   const names = [...new Set([...data.records.flatMap(record => record.exercises.map(item => item.name)), ...data.plans.flatMap(plan => plan.exercises)])].sort();
   if (!names.includes(selectedExercise)) selectedExercise = names[0] || "Leg press";
   const points = data.records.flatMap(record => record.exercises.filter(item => item.name === selectedExercise).flatMap(item => item.sets.filter(set => !set.warmup).map(set => ({ date: record.date, weight: Number(set.weight) || 0 })))).sort((a, b) => new Date(a.date) - new Date(b.date));
-  const best = points.length ? Math.max(...points.map(point => point.weight)) : 0;
+  const best = points.length ? Math.max(...points.map(point => point.weight)) : null;
   return `<section class="page">${pageHeader("Tvoj progres", "SLEDUJ, AKO SILNIEŠ")}
     <select class="select" id="exercise-select" aria-label="Vyber cvik">${names.map(name => `<option value="${esc(name)}" ${name === selectedExercise ? "selected" : ""}>${esc(nameLabel(name))}</option>`).join("")}</select>
-    <div class="grid2 section"><article class="card metric"><div class="label">OSOBNÝ REKORD</div><strong>${fmt(best)} kg</strong><div class="hint">${esc(selectedExercise)}</div></article><article class="card metric"><div class="label">TRÉNINGY</div><strong>${data.records.length}</strong><div class="hint">zaznamenané spolu</div></article></div>
+    <div class="grid2 section"><article class="card metric"><div class="label">OSOBNÝ REKORD</div><strong>${best == null ? "—" : `${fmt(best)} kg`}</strong><div class="hint">${esc(selectedExercise)}</div></article><article class="card metric"><div class="label">TRÉNINGY</div><strong>${data.records.length}</strong><div class="hint">zaznamenané spolu</div></article></div>
     <section class="section"><p class="section-title">VÝVOJ PRACOVNEJ VÁHY</p><article class="card chart-card">${points.length ? chartSvg(points) : `<div class="empty">Po prvom tréningu sa tu zobrazí graf váhy.</div>`}</article></section>
-    <section class="section"><div style="display:flex;justify-content:space-between;align-items:center"><h2>Telesná hmotnosť</h2><button class="round-button" data-action="add-weigh-in" aria-label="Pridať hmotnosť">＋</button></div><p class="muted small">Voliteľné: raz týždenne si zapíš hmotnosť.</p><div class="record-list">${[...data.weighIns].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,8).map(item=>`<div class="record-row"><span>${dateLabel(item.date)}</span><strong>${fmt(item.kg)} kg</strong></div>`).join("") || `<div class="notice">Zatiaľ nemáš žiadne merania.</div>`}</div></section>
+    <section class="section"><div style="display:flex;justify-content:space-between;align-items:center"><h2>Telesná hmotnosť</h2><button class="round-button" data-action="add-weigh-in" aria-label="Pridať hmotnosť">＋</button></div><p class="muted small">Voliteľné: raz týždenne si zapíš hmotnosť.</p><div class="record-list">${[...data.weighIns].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,8).map(item=>`<div class="record-row"><span>${dateLabel(item.date)}</span><strong>${fmt(item.kg)} kg</strong><button class="remove-set" data-action="delete-weigh-in" data-id="${esc(item.id)}" aria-label="Odstrániť meranie z ${esc(dateLabel(item.date))}" title="Odstrániť meranie">−</button></div>`).join("") || `<div class="notice">Zatiaľ nemáš žiadne merania.</div>`}</div></section>
   </section>`;
 }
 function chartSvg(points) {
@@ -380,7 +399,7 @@ function renderSettings() {
   return `<section class="page">${pageHeader("Nastavenia", "TVOJA SÉRIA")}
     <article class="card"><p class="section-title">TVOJE NASTAVENIE</p><div class="record-list"><div class="record-row"><span>Tréningy</span><strong>2× týždenne</strong></div><div class="record-row"><span>Typ</span><strong>Full body A/B</strong></div><div class="record-row"><span>Cieľ</span><strong>Svaly + chudnutie</strong></div><div class="record-row"><span>Jazyk</span><strong>Slovenčina</strong></div></div></article>
     <section class="section"><p class="section-title">SKÚŠKA UKLADANIA</p><article class="card"><p class="muted small">Vyskúšaj uloženie série a návrat o týždeň. Skúška používa oddelené ukážkové údaje a tvoje skutočné tréningy nemení.</p>${testState.enabled ? `<div class="test-week-row"><strong>${esc(testWeekLabel())}</strong><div class="button-row"><button class="button secondary" data-action="test-prev-week">← Týždeň</button><button class="button secondary" data-action="test-next-week">Týždeň →</button></div><button class="button ghost full" style="margin-top:9px" data-action="end-test">Ukončiť skúšku a vrátiť sa k mojim tréningom</button></div>` : `<button class="button secondary full" data-action="start-test">Spustiť testovací režim</button>`}</article></section>
-    <section class="section"><p class="section-title">TVOJE ÚDAJE</p><article class="card"><p class="storage-status"><span class="green-dot"></span><span id="persistence-status">${esc(persistence)}</span></p><p class="muted small">Tréningy sa ukladajú na tomto iPhone. Aplikácia neposiela tvoje tréningové údaje na server.</p><div class="button-row"><button class="button secondary" data-action="export-backup">Uložiť zálohu</button><button class="button ghost" data-action="import-backup">Obnoviť zálohu</button></div></article></section>
+    <section class="section"><p class="section-title">TVOJE ÚDAJE</p><article class="card"><p class="storage-status"><span class="green-dot"></span><span id="persistence-status">${esc(persistence)}</span></p><p class="muted small">Tréningy sa ukladajú na tomto iPhone. Aplikácia neposiela tvoje tréningové údaje na server.</p><div class="button-row"><button class="button secondary" data-action="export-backup">Uložiť zálohu</button><button class="button ghost" data-action="import-backup">Obnoviť zálohu</button></div><button class="button danger full section" data-action="reset-app">Vymazať údaje a začať odznova</button></article></section>
     <section class="section"><p class="section-title">INŠTALÁCIA</p><article class="card callout">V Safari otvor stránku aplikácie, ťukni na <strong>Zdieľať</strong> a vyber <strong>Pridať na plochu</strong>. Potom ju otvor ikonou „Séria“. Po prvom načítaní funguje aj bez internetu.</article></section>
     <section class="section"><p class="section-title">O APLIKÁCII</p><article class="card callout">Upraviteľné tréningy, vlastné cviky, história v kalendári, checklist sérií, návrh progresu, osobné rekordy a voliteľné meranie hmotnosti.</article></section>
   </section>`;
@@ -397,6 +416,16 @@ function showToast(message) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => item.remove(), 2300);
 }
 function finishSession() {
+  const invalid = activeSession.exercises.flatMap((exercise, ei) => exercise.sets.map((set, si) => ({ exercise, ei, set, si }))).find(({ set }) => {
+    if (!set.done) return false;
+    const rawWeight = String(set.weight ?? "").trim().replace(",", "."), weight = Number(rawWeight);
+    const reps = Number(String(set.reps ?? "").trim().replace(",", "."));
+    return rawWeight === "" || !Number.isFinite(weight) || weight < 0 || !Number.isInteger(reps) || reps < 1;
+  });
+  if (invalid) {
+    const field = document.querySelector(`[data-session="${invalid.ei}"][data-set="${invalid.si}"][data-field="reps"]`);
+    field?.focus(); showToast("Skontroluj opakovania v označenej sérii."); return;
+  }
   const exercises = activeSession.exercises.map(exercise => ({ name: exercise.name, sets: exercise.sets.filter(set => set.done).map(set => ({ weight: numberValue(set.weight), reps: numberValue(set.reps), warmup: Boolean(set.warmup) })) })).filter(item => item.sets.length);
   if (!exercises.length) return;
   data.records.push({ id: crypto.randomUUID(), date: simulatedNow().toISOString(), planId: activeSession.planId, planName: activeSession.title, exercises });
@@ -417,8 +446,9 @@ function importBackup(file) {
     try {
       const parsed = JSON.parse(String(reader.result));
       const candidate = parsed.data || parsed;
-      if (!Array.isArray(candidate.plans) || !Array.isArray(candidate.records) || !Array.isArray(candidate.weighIns)) throw new Error("Nesprávny formát zálohy.");
-      data = { ...structuredClone(DEFAULT_DATA), ...candidate, customExercises: Array.isArray(candidate.customExercises) ? candidate.customExercises : [], exerciseNames: candidate.exerciseNames || {} }; persist(); closeOverlay(); render(); showToast("Záloha bola obnovená.");
+      if (!Array.isArray(candidate.plans) || !Array.isArray(candidate.records) || !Array.isArray(candidate.weighIns) || !candidate.plans.every(plan => plan && typeof plan.id === "string" && typeof plan.title === "string" && Array.isArray(plan.exercises) && plan.exercises.every(name => typeof name === "string")) || !candidate.records.every(record => record && typeof record.date === "string" && Number.isFinite(Date.parse(record.date)) && Array.isArray(record.exercises) && record.exercises.every(exercise => exercise && typeof exercise.name === "string" && Array.isArray(exercise.sets) && exercise.sets.every(set => set && Number.isFinite(Number(set.weight)) && Number.isFinite(Number(set.reps))))) || !candidate.weighIns.every(item => item && typeof item.date === "string" && Number.isFinite(Date.parse(item.date)) && Number.isFinite(Number(item.kg))) || (candidate.customExercises != null && (!Array.isArray(candidate.customExercises) || !candidate.customExercises.every(exercise => exercise && typeof exercise.id === "string" && typeof exercise.name === "string")))) throw new Error("Nesprávny formát zálohy.");
+      pendingBackup = { ...structuredClone(DEFAULT_DATA), ...candidate, customExercises: Array.isArray(candidate.customExercises) ? candidate.customExercises : [], exerciseNames: candidate.exerciseNames && typeof candidate.exerciseNames === "object" ? candidate.exerciseNames : {} };
+      overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Obnoviť túto zálohu?</h2><p class="muted small">Nahradí aktuálne plány, tréningovú históriu a merania touto zálohou (${pendingBackup.plans.length} plánov, ${pendingBackup.records.length} tréningov). Ak chceš zachovať súčasné údaje, najprv ich exportuj.</p></div><button class="sheet-close" data-action="cancel-import" aria-label="Zavrieť">×</button></div><div class="button-row"><button class="button ghost" data-action="cancel-import">Zrušiť</button><button class="button primary" data-action="confirm-import">Obnoviť zálohu</button></div></section></div>`;
     } catch (_) { showToast("Tento súbor nie je platná záloha Séria."); }
   };
   reader.readAsText(file);
@@ -439,6 +469,22 @@ document.addEventListener("click", event => {
     data.plans = data.plans.filter(item => item.id !== id);
     persist(); closeOverlay(); render(); showToast("Tréning bol odstránený. História zostala zachovaná.");
   }
+  else if (action === "confirm-cancel-session") { activeSession = null; saveActiveSession(); closeOverlay(); render(); showToast("Rozpracovaný tréning sa zrušil."); }
+  else if (action === "confirm-import") {
+    if (pendingBackup) { data = pendingBackup; persist(); pendingBackup = null; closeOverlay(); render(); showToast("Záloha bola obnovená."); }
+  }
+  else if (action === "cancel-import") { pendingBackup = null; closeOverlay(); }
+  else if (action === "reset-app") {
+    overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Začať odznova?</h2><p class="muted small">Vymažeš tréningovú históriu, vlastné plány a cviky, merania aj rozpracovaný tréning v tomto zariadení. Zostanú dva základné full body plány. Ak chceš niečo zachovať, najprv si ulož zálohu.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div><div class="button-row"><button class="button ghost" data-action="close-overlay">Zrušiť</button><button class="button danger" data-action="confirm-reset-app">Vymazať a začať odznova</button></div></section></div>`;
+  }
+  else if (action === "confirm-reset-app") {
+    data = structuredClone(DEFAULT_DATA); testState = { enabled: false, weekShift: 0 }; persistTestState(); localStorage.removeItem(TEST_STORE_KEY); activeSession = null; saveActiveSession(); persist(); selectedExercise = "Leg press"; pendingBackup = null; closeOverlay(); tab = "home"; render(); showToast("Aplikácia je pripravená na čistý začiatok.");
+  }
+  else if (action === "delete-weigh-in") {
+    const item = data.weighIns.find(entry => entry.id === id);
+    if (item) overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Odstrániť meranie?</h2><p class="muted small">${esc(dateLabel(item.date))} · ${fmt(item.kg)} kg</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div><div class="button-row"><button class="button ghost" data-action="close-overlay">Ponechať</button><button class="button danger" data-action="confirm-delete-weigh-in" data-id="${esc(id)}">Odstrániť</button></div></section></div>`;
+  }
+  else if (action === "confirm-delete-weigh-in") { data.weighIns = data.weighIns.filter(item => item.id !== id); persist(); closeOverlay(); render(); showToast("Meranie bolo odstránené."); }
   else if (action === "save-new-plan") {
     const title = document.querySelector("#new-plan-name")?.value.trim();
     if (!title) { document.querySelector("#new-plan-name")?.focus(); return; }
@@ -515,7 +561,10 @@ document.addEventListener("click", event => {
   else if (action === "add-set") { const exercise = activeSession.exercises[Number(index)]; const previous = exercise.sets.at(-1); exercise.sets.push({ weight: previous?.weight ?? 0, reps: exercise.min, warmup: false, done: false }); saveActiveSession(); render(); }
   else if (action === "remove-set") { const exercise = activeSession.exercises[Number(index)]; if (exercise.sets.length > 1) exercise.sets.splice(Number(set), 1); saveActiveSession(); render(); }
   else if (action === "finish-session") finishSession();
-  else if (action === "cancel-session") { activeSession = null; saveActiveSession(); render(); }
+  else if (action === "cancel-session") {
+    overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Zrušiť tréning?</h2><p class="muted small">Neuložené série z tohto tréningu sa zahodia.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div><div class="button-row"><button class="button ghost" data-action="close-overlay">Pokračovať v tréningu</button><button class="button danger" data-action="confirm-cancel-session">Zrušiť tréning</button></div></section></div>`;
+  }
+  else if (action === "start-rest") { activeSession.restEndsAt = Date.now() + 90000; saveActiveSession(); render(); }
   else if (action === "start-test") beginTestMode();
   else if (action === "test-prev-week") shiftTestWeek(-1);
   else if (action === "test-next-week") shiftTestWeek(1);
@@ -556,6 +605,7 @@ async function requestPersistentStorage() {
   if (tab === "settings" && !activeSession) { const status = document.querySelector("#persistence-status"); if (status) status.textContent = persistence; }
 }
 
+if (!testState.enabled) localStorage.removeItem(TEST_STORE_KEY);
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js").catch(() => {});
 render();
 requestPersistentStorage();

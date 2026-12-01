@@ -54,6 +54,7 @@ p { line-height: 1.45; }
 .button.danger { color: #ff8585; }
 .button.full { width: 100%; }
 .button:disabled { opacity: .43; }
+.button:focus-visible, .round-button:focus-visible, .plan-card:focus-visible, .tabbar button:focus-visible { outline:2px solid var(--lime); outline-offset:2px; }
 .button-row { display: flex; gap: 9px; }
 .button-row > * { flex: 1; }
 .intro { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
@@ -67,6 +68,8 @@ p { line-height: 1.45; }
 .editor-actions { display: flex; justify-content: space-between; margin: 15px 0 5px; }
 .session-head { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 10px 0 14px; }
 .session-title { font-size: 27px; font-weight: 850; margin: 0 0 7px; }
+.rest-tools { display:flex; align-items:center; gap:12px; margin-top:10px; }
+.rest-tools strong { color:var(--lime); font-size:18px; font-variant-numeric:tabular-nums; }
 .set-head, .set-row { display: grid; grid-template-columns: 42px minmax(52px,1fr) minmax(52px,1fr) 30px 26px; gap: 6px; align-items: center; }
 .set-head { color: var(--muted); font-weight: 800; font-size: 10px; letter-spacing: .5px; padding: 2px 0 7px; }
 .set-row { margin-top: 7px; }
