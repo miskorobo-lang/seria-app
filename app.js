@@ -193,7 +193,7 @@ function planEditor(planId) {
   const plan = data.plans.find(item => item.id === planId);
   if (!plan) return;
   overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Upraviť ${esc(plan.title)}</h2><p class="muted small">Vymeň, pridaj alebo odstráň cviky.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div>
-    <div id="editor-list">${plan.exercises.map((name, index) => { const ex = exInfo(name); return `<div class="exercise-row"><div class="exercise-copy"><strong>${esc(nameLabel(name))}</strong><small>${esc(ex.group)} · ${ex.sets} × ${ex.min}–${ex.max}</small></div><button class="round-button" data-action="exercise-info" data-name="${esc(name)}" aria-label="Vysvetliť cvik">i</button><button class="round-button" data-action="replace-exercise" data-id="${esc(plan.id)}" data-index="${index}" aria-label="Vymeniť cvik">↔</button><button class="round-button danger" data-action="remove-exercise" data-id="${esc(plan.id)}" data-index="${index}" aria-label="Odstrániť cvik">−</button></div>`; }).join("")}</div>
+    <div id="editor-list">${plan.exercises.map((name, index) => { const ex = exInfo(name); return `<div class="exercise-row"><div class="exercise-copy"><strong>${esc(nameLabel(name))}</strong><small>${esc(ex.group)} · ${ex.sets} × ${ex.min}–${ex.max}</small></div><button class="round-button" data-action="exercise-info" data-name="${esc(name)}" aria-label="Vysvetliť cvik">i</button><button class="round-button" data-action="replace-exercise" data-id="${esc(plan.id)}" data-index="${index}" aria-label="Vymeniť cvik">↔</button><button class="round-button danger" data-action="remove-exercise" data-id="${esc(plan.id)}" data-index="${index}" aria-label="Odstrániť cvik" ${plan.exercises.length <= 1 ? "disabled" : ""}>−</button></div>`; }).join("")}</div>
     <div class="editor-actions"><button class="button secondary" data-action="add-exercise" data-id="${esc(plan.id)}">＋ Pridať cvik</button><button class="button primary" data-action="close-overlay">Hotovo</button></div>
     <p class="notice">Každý cvik má prednastavené 3 série po 8–12 opakovaní. Váhu zvoľ tak, aby si udržal/a pohodlnú techniku.</p>
   </section></div>`;
@@ -202,8 +202,8 @@ function exercisePicker(planId, index, mode) {
   const plan = data.plans.find(item => item.id === planId);
   if (!plan) return;
   const current = index == null ? null : exInfo(plan.exercises[index]);
-  let choices = LIBRARY.filter(item => !current || item.name !== current.name);
-  if (mode === "replace" && current) {
+  let choices = LIBRARY.filter(item => (!current || item.name !== current.name) && (mode !== "add" || !plan.exercises.includes(item.name)));
+  if ((mode === "replace" || mode === "session") && current) {
     const preferred = new Set([...(current.alternatives || []), ...LIBRARY.filter(item => item.group === current.group).map(item => item.name)]);
     choices = choices.sort((a, b) => Number(preferred.has(b.name)) - Number(preferred.has(a.name)));
   }
