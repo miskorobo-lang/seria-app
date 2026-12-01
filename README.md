@@ -28,7 +28,7 @@ Aplikácia zároveň požiada iOS o trvalý režim úložiska. WebKit uvádza, �
 - Pri otvorení tréningu sa predvyplnia posledné váhy a počet sérií daného cviku.
 - Ukážkové dvojice záberov pohybu v realistickom anatomickom štýle s červeným zvýraznením zapájaných svalov pri vybraných cvikoch; pri ostatných cvikoch je dostupný textový návod.
 - Vytvorenie vlastného tréningu priamo z domovskej obrazovky, odstránenie plánov a návrh tréningu pre celé telo, hornú/spodnú časť, tlakové alebo ťahové cviky a stred tela.
-- História tréningov s mesačným kalendárom a detailom váh a opakovaní.
+- História tréningov s mesačným kalendárom a detailom váh a opakovaní; jednotlivý chybný záznam možno po potvrdení odstrániť.
 - Návrh progresu pri splnení horného limitu opakovaní vo všetkých sériách.
 - Graf váh a osobné rekordy.
 - Voliteľný týždenný záznam telesnej hmotnosti.
