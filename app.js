@@ -28,7 +28,7 @@ const DEFAULT_DATA = {
   plans: [
     { id: "A", title: "Tréning A", subtitle: "Základný full body", exercises: ["Leg press", "Tlaky na stroji na prsia", "Sťahovanie kladky na chrbát", "Rumunský mŕtvy ťah s jednoručkami", "Tlaky na ramená na stroji", "Dead bug"] },
     { id: "B", title: "Tréning B", subtitle: "Full body s obmenou cvikov", exercises: ["Goblet drep", "Tlaky na šikmej lavičke s jednoručkami", "Príťahy na stroji s oporou hrudníka", "Hip thrust", "Upažovanie s jednoručkami", "Bicepsové zdvihy s jednoručkami", "Pallof press"] }
-  ], records: [], weighIns: []
+  ], records: [], weighIns: [], customExercises: [], exerciseNames: {}
 };
 
 const app = document.querySelector("#app");
@@ -40,6 +40,8 @@ let data = loadData(testState.enabled ? TEST_STORE_KEY : STORE_KEY);
 let tab = "home";
 let activeSession = loadActiveSession();
 let selectedExercise = "Leg press";
+let historyMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let historyDay = new Date().toISOString().slice(0, 10);
 let persistence = "Kontrola zabezpečenia úložiska…";
 let toastTimer;
 let overlayBackContent = "";
@@ -47,7 +49,7 @@ let overlayBackContent = "";
 function loadData(key = STORE_KEY) {
   try {
     const saved = JSON.parse(localStorage.getItem(key));
-    if (saved && Array.isArray(saved.plans) && Array.isArray(saved.records) && Array.isArray(saved.weighIns)) return saved;
+    if (saved && Array.isArray(saved.plans) && Array.isArray(saved.records) && Array.isArray(saved.weighIns)) return { ...structuredClone(DEFAULT_DATA), ...saved, customExercises: Array.isArray(saved.customExercises) ? saved.customExercises : [], exerciseNames: saved.exerciseNames || {} };
   } catch (_) {}
   return structuredClone(DEFAULT_DATA);
 }
@@ -101,7 +103,7 @@ function setActiveTab(next) {
 function render() {
   nav.hidden = Boolean(activeSession);
   document.querySelectorAll(".tabbar button").forEach(button => button.classList.toggle("active", button.dataset.tab === tab));
-  app.innerHTML = activeSession ? renderSession() : ({ home: renderHome, plans: renderPlans, progress: renderProgress, settings: renderSettings }[tab]());
+  app.innerHTML = activeSession ? renderSession() : ({ home: renderHome, plans: renderPlans, history: renderHistory, progress: renderProgress, settings: renderSettings }[tab]());
   if (!activeSession && tab === "settings") {
     const target = document.querySelector("#persistence-status");
     if (target) target.textContent = persistence;
@@ -118,7 +120,8 @@ function pageHeader(title, eyebrow = "SILNEJŠÍ KAŽDÝ TÝŽDEŇ") {
   return `<header class="topline"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1></div><div class="iconmark">✳</div></header>`;
 }
 function planCard(plan, action = "start-plan") {
-  return `<button class="plan-card" data-action="${action}" data-id="${esc(plan.id)}"><span class="plan-badge">${esc(plan.id)}</span><span class="plan-copy"><strong>${esc(plan.title)}</strong><small>${plan.exercises.length} cvikov · približne 60–75 min</small><small>${esc(plan.subtitle)}</small></span><span class="arrow">↗</span></button>`;
+  const count = plan.exercises.length, word = count === 1 ? "cvik" : count < 5 ? "cviky" : "cvikov";
+  return `<button class="plan-card" data-action="${action}" data-id="${esc(plan.id)}" ${count ? "" : "disabled"}><span class="plan-badge">${esc(plan.title.slice(0, 1).toUpperCase())}</span><span class="plan-copy"><strong>${esc(plan.title)}</strong><small>${count ? `${count} ${word} · približne 60–75 min` : "Pridaj cviky v úprave tréningu"}</small><small>${esc(plan.subtitle)}</small></span><span class="arrow">↗</span></button>`;
 }
 function renderHome() {
   return `<section class="page">${pageHeader("Tvoj tréning")}
@@ -132,13 +135,14 @@ function renderHome() {
   </section>`;
 }
 function renderPlans() {
-  return `<section class="page">${pageHeader("Moje tréningy", "DVA DNI V TÝŽDNI")}
-    <p class="intro">Dva full-body plány s obmenou cvikov. Vyber A alebo B podľa toho, na čo máš dnes chuť.</p>
-    <div class="plan-list">${data.plans.map(plan => `<div>${planCard(plan)}<button class="button secondary full" data-action="edit-plan" data-id="${esc(plan.id)}">↔&nbsp; Upraviť cviky</button></div>`).join("")}</div>
+  return `<section class="page">${pageHeader("Moje tréningy", "TVOJE TRÉNINGY")}
+    <p class="intro">Uprav existujúci plán alebo si vytvor vlastný tréning podľa seba.</p>
+    <div class="plan-list">${data.plans.map(plan => `<div>${planCard(plan)}<button class="button secondary full" data-action="edit-plan" data-id="${esc(plan.id)}">↔&nbsp; Upraviť tréning</button></div>`).join("")}</div>
+    <button class="button primary full section" data-action="create-plan">＋ Vytvoriť tréning</button>
   </section>`;
 }
-function exInfo(name) { return LIBRARY.find(item => item.name === name) || { name, group: "Vlastný cvik", alternatives: [], sets: 3, min: 8, max: 12 }; }
-function nameLabel(name) { return ({ "Leg press": "Leg press (tlak na nohy)", "Hip thrust": "Hip thrust (zdvih panvy)", "Dead bug": "Mŕtvy chrobák (dead bug)", "Goblet drep": "Goblet drep (drep s jednoručkou)", "Plank": "Doska (plank)", "Glute bridge": "Mostík (glute bridge)", "Asistované zhyby": "Zhyby s dopomocou" })[name] || name; }
+function exInfo(name) { return LIBRARY.find(item => item.name === name) || data.customExercises.find(item => item.id === name) || { name, group: "Vlastný cvik", alternatives: [], sets: 3, min: 8, max: 12 }; }
+function nameLabel(name) { const custom = data.customExercises.find(item => item.id === name); return custom?.name || data.exerciseNames?.[name] || ({ "Leg press": "Leg press (tlak na nohy)", "Hip thrust": "Hip thrust (zdvih panvy)", "Dead bug": "Mŕtvy chrobák (dead bug)", "Goblet drep": "Goblet drep (drep s jednoručkou)", "Plank": "Doska (plank)", "Glute bridge": "Mostík (glute bridge)", "Asistované zhyby": "Zhyby s dopomocou" })[name] || name; }
 const EXERCISE_GUIDES = {
   "Leg press": ["Stehná, sedacie svaly", "Sadni si chrbtom k opierke a chodidlá polož približne na šírku ramien.", "Odomkni poistky, spúšťaj platformu pomaly len tak hlboko, aby sa panva neodlepila od sedadla. Potom vytlač platformu bez prudkého zamykania kolien.", "Kolenné kĺby smerujú za špičkami; spodnú časť chrbta drž opretú."],
   "Rumunský mŕtvy ťah s jednoručkami": ["Zadné stehná, sedacie svaly", "Postav sa s jednoručkami pred stehnami a kolená mierne povoľ.", "Odsuň boky dozadu a spúšťaj činky tesne popri nohách. Keď cítiš ťah v zadných stehnách, zatlač boky dopredu a postav sa.", "Chrbát drž neutrálny; pohyb vychádza z bedier, nie z drepu."],
@@ -182,18 +186,96 @@ const EXERCISE_GUIDES = {
   "Výstupy na lavičku": ["Stehná, sedacie svaly", "Postav sa pred nízku stabilnú lavičku a celé chodidlo polož na ňu.", "Zatlač cez prednú nohu, vystúp hore a pomaly zostúp späť.", "Neodrážaj sa zadnou nohou; zvoľ výšku, na ktorú vystúpiš bez straty rovnováhy."],
   "Plank": ["Stred tela", "Opri sa o predlaktia a špičky, lakte maj pod ramenami.", "Spevni brucho a sedacie svaly, telo drž v jednej línii a pokojne dýchaj.", "Ak sa prehýba chrbát, skráť výdrž alebo opri kolená."]
 };
+function illustrationKind(name) {
+  const text = `${nameLabel(name)} ${exInfo(name).group}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/leg press/.test(text)) return "legpress";
+  if (/predkop|zakop/.test(text)) return "legmachine";
+  if (/dead bug|mrtvy chrobak|pallof|plank|doska|core|bruch/.test(text)) return "core";
+  if (/hip thrust|glute bridge|mostik|sedacie/.test(text)) return "bridge";
+  if (/rumunsky|mrtvy tah|hinge|zadne stehna/.test(text)) return "hinge";
+  if (/vypad|bulharsky|vystup|lunge/.test(text)) return "lunge";
+  if (/predkop|zakop|leg press|nohy|steh/.test(text)) return "legs";
+  if (/triceps|extenzi/.test(text)) return "triceps";
+  if (/biceps|zdvih/.test(text)) return "curl";
+  if (/lytk|calf/.test(text)) return "calf";
+  if (/upaz|ramen|shoulder/.test(text)) return "raise";
+  if (/pritia|siah|zhyb|row|chrb/.test(text)) return "row";
+  if (/tlak|klik|prs/.test(text)) return "press";
+  if (/ruky|triceps/.test(text)) return "curl";
+  if (/prsia/.test(text)) return "press";
+  if (/chrb/.test(text)) return "row";
+  if (/ramena/.test(text)) return "raise";
+  if (/sedacie/.test(text)) return "bridge";
+  return "squat";
+}
+function exerciseIllustration(name) {
+  const kind = illustrationKind(name);
+  const layouts = {
+    legs: [[72,35,59,101,119,150,78,78],[226,43,69,101,119,150,91,91]],
+    squat: [[72,35,59,101,119,150,80,80],[226,48,71,99,124,150,90,90]],
+    hinge: [[72,35,59,101,119,150,80,80],[226,62,81,98,120,150,119,119]],
+    lunge: [[72,35,59,101,119,150,80,80],[226,47,69,104,121,150,75,75]],
+    press: [[72,35,59,101,119,150,76,76],[226,35,59,101,119,150,22,22]],
+    row: [[72,35,59,101,119,150,78,78],[226,35,59,101,119,150,78,78]],
+    raise: [[72,35,59,101,119,150,76,76],[226,35,59,101,119,150,19,19]],
+    curl: [[72,35,59,101,119,150,76,76],[226,35,59,101,119,150,76,76]],
+    triceps: [[72,35,59,101,119,150,76,76],[226,35,59,101,119,150,76,76]],
+    bridge: [[72,40,120,125,133,145,30,30],[226,40,111,113,134,145,30,30]],
+    core: [[72,43,116,124,128,140,20,20],[226,43,108,124,128,140,20,20]],
+    calf: [[72,35,59,101,119,150,78,78],[226,32,56,98,119,138,78,78]],
+    legpress: [[72,70,88,105,110,101,89,89],[226,70,88,105,91,79,89,89]],
+    legmachine: [[72,49,72,106,108,124,80,80],[226,49,72,106,108,86,80,80]]
+  };
+  const figure = (cx, p, phase) => {
+    if (kind === "legpress") {
+      const kneeY = p[4], footY = p[5];
+      return `<g fill="none" stroke="#9da69f" stroke-width="4" stroke-linecap="round"><path d="M${cx-5} 112h29 M${cx+34} 59v57 M${cx+28} 59h12 M${cx+34} 59l-14 40"/></g><circle cx="${cx-29}" cy="70" r="9"/><path d="M${cx-19} 80L${cx} 93L${cx+3} 109 M${cx-16} 83L${cx+1} 86L${cx+10} 74 M${cx+1} 86L${cx+4} 87 M${cx+3} 109L${cx+18} ${kneeY}L${cx+34} ${footY}"/>`;
+    }
+    if (kind === "legmachine") {
+      const footY = p[5];
+      return `<g fill="none" stroke="#9da69f" stroke-width="4" stroke-linecap="round"><path d="M${cx-4} 108h28v8H${cx-4} M${cx+5} 88v27 M${cx+28} 103v17"/></g><circle cx="${cx-20}" cy="49" r="9"/><path d="M${cx-11} 59L${cx+2} 76L${cx+4} 106 M${cx-8} 83L${cx+12} 91L${cx+20} 99 M${cx+4} 106L${cx+23} 108L${cx+31} ${footY}"/>`;
+    }
+    if (kind === "bridge") {
+    const [,headY, shoulderY, hipY] = p;
+      return `<circle cx="${cx-38}" cy="${headY}" r="10"/><path d="M${cx-26} ${shoulderY} L${cx-4} ${hipY} L${cx+23} 132 M${cx-4} ${hipY} L${cx+22} 145 M${cx-24} ${shoulderY} L${cx-35} 133 M${cx-24} ${shoulderY} L${cx-12} 136"/>`;
+    }
+    if (kind === "core") {
+      const lift = phase ? 10 : 0;
+      return `<circle cx="${cx-39}" cy="116" r="10"/><path d="M${cx-28} 120 L${cx+3} 120 M${cx-8} 120 L${cx+22} ${113-lift} L${cx+38} ${93-lift} M${cx+22} ${113-lift} L${cx+34} 134 M${cx-17} 119 L${cx-27} ${88-lift} M${cx-17} 119 L${cx-4} ${88-lift} M${cx-27} ${88-lift} L${cx-34} ${78-lift} M${cx-4} ${88-lift} L${cx+2} ${78-lift}"/>`;
+    }
+    const [, headY, shoulderY, hipY, kneeY, ankleY, leftHandY, rightHandY] = p;
+    const lean = kind === "hinge" && phase ? 13 : 0;
+    const bend = kind === "squat" && phase ? 13 : kind === "lunge" && phase ? 13 : 0;
+    const elbowY = kind === "press" || kind === "raise" || kind === "triceps" ? (phase ? shoulderY-7 : shoulderY+18) : kind === "row" ? (phase ? shoulderY+15 : shoulderY+2) : kind === "curl" ? (phase ? shoulderY+13 : shoulderY+23) : shoulderY+18;
+    const handLeft = kind === "row" && !phase ? cx-51 : kind === "press" && phase ? cx-17 : kind === "raise" && phase ? cx-47 : kind === "triceps" && phase ? cx-9 : kind === "curl" && phase ? cx-12 : cx-27;
+    const handRight = kind === "row" && !phase ? cx+51 : kind === "press" && phase ? cx+17 : kind === "raise" && phase ? cx+47 : kind === "triceps" && phase ? cx+9 : kind === "curl" && phase ? cx+12 : cx+27;
+    const handActualLeftY = kind === "press" && phase ? 18 : kind === "raise" && phase ? shoulderY-22 : kind === "triceps" && phase ? 15 : kind === "curl" && phase ? elbowY-8 : kind === "row" && phase ? shoulderY+14 : kind === "hinge" && phase ? 119 : leftHandY;
+    const handActualRightY = kind === "press" && phase ? 18 : kind === "raise" && phase ? shoulderY-22 : kind === "triceps" && phase ? 15 : kind === "curl" && phase ? elbowY-8 : kind === "row" && phase ? shoulderY+14 : kind === "hinge" && phase ? 119 : rightHandY;
+    const lKneeX = kind === "lunge" && phase ? cx-18 : cx-12;
+    const rKneeX = kind === "lunge" && phase ? cx+22 : cx+12;
+    const frontKnee = kind === "lunge" && phase ? kneeY+4 : kneeY+bend;
+    return `<circle cx="${cx}" cy="${headY}" r="10"/><path d="M${cx} ${headY+12} L${cx+lean} ${shoulderY} L${cx} ${hipY} M${cx+lean} ${shoulderY+2} L${cx-19} ${elbowY} L${handLeft} ${handActualLeftY} M${cx+lean} ${shoulderY+2} L${cx+19} ${elbowY} L${handRight} ${handActualRightY} M${cx-5} ${hipY} L${lKneeX} ${frontKnee} L${cx-22} ${ankleY} M${cx+5} ${hipY} L${rKneeX} ${kind === "lunge" && phase ? kneeY-3 : kneeY+bend} L${cx+22} ${ankleY}"/>`;
+  };
+  const pair = layouts[kind];
+  const human = (cx, phase) => {
+    const p = pair[phase ? 1 : 0];
+    return `<g fill="none" stroke="#c5f43d" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">${figure(cx,p,phase)}</g>`;
+  };
+  return `<svg class="exercise-illustration" viewBox="0 0 300 180" role="img" aria-label="Ilustračná ukážka pohybu: ${esc(nameLabel(name))}"><rect x="4" y="4" width="136" height="170" rx="18" fill="#202622"/><rect x="160" y="4" width="136" height="170" rx="18" fill="#202622"/><path d="M150 80h12m-5-6 6 6-6 6" fill="none" stroke="#9da69f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${human(72,0)}${human(226,1)}<text x="72" y="164" text-anchor="middle">ZAČIATOK</text><text x="226" y="164" text-anchor="middle">POHYB</text></svg>`;
+}
 function guideFor(name) { return EXERCISE_GUIDES[name] || [exInfo(name).group, "Nastav si pohodlnú polohu a začni s ľahkou záťažou.", "Pohyb vykonávaj pomaly a plynulo v rozsahu, ktorý vieš kontrolovať.", "Ak cítiš bolesť alebo nevieš udržať techniku, prestaň a zníž záťaž."]; }
 function showExerciseInfo(name) {
   overlayBackContent = overlay.innerHTML;
   const [target, start, movement, cue] = guideFor(name);
   const alternatives = exInfo(name).alternatives || [];
-  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><p class="eyebrow">SPRIEVODCA CVIKOM</p><h2>${esc(nameLabel(name))}</h2><p class="muted small">Zapájané svaly: ${esc(target)}</p></div><button class="sheet-close" data-action="back-overlay" aria-label="Späť">‹</button></div><ol class="guide-steps"><li>${esc(start)}</li><li>${esc(movement)}</li><li>${esc(cue)}</li></ol>${alternatives.length ? `<p class="section-title">MOŽNÉ ALTERNATÍVY</p><p class="muted small">${alternatives.map(nameLabel).map(esc).join(" · ")}</p>` : ""}<button class="button primary full" data-action="back-overlay">Späť k cvikom</button></section></div>`;
+  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><p class="eyebrow">SPRIEVODCA CVIKOM</p><h2>${esc(nameLabel(name))}</h2><p class="muted small">Zapájané svaly: ${esc(target)}</p></div><button class="sheet-close" data-action="back-overlay" aria-label="Späť">‹</button></div>${exerciseIllustration(name)}<p class="muted small illustration-caption">Ilustračná ukážka pohybu</p><ol class="guide-steps"><li>${esc(start)}</li><li>${esc(movement)}</li><li>${esc(cue)}</li></ol>${alternatives.length ? `<p class="section-title">MOŽNÉ ALTERNATÍVY</p><p class="muted small">${alternatives.map(nameLabel).map(esc).join(" · ")}</p>` : ""}<button class="button primary full" data-action="back-overlay">Späť k cvikom</button></section></div>`;
 }
 function planEditor(planId) {
   const plan = data.plans.find(item => item.id === planId);
   if (!plan) return;
-  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Upraviť ${esc(plan.title)}</h2><p class="muted small">Vymeň, pridaj alebo odstráň cviky.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div>
-    <div id="editor-list">${plan.exercises.map((name, index) => { const ex = exInfo(name); return `<div class="exercise-row"><div class="exercise-copy"><strong>${esc(nameLabel(name))}</strong><small>${esc(ex.group)} · ${ex.sets} × ${ex.min}–${ex.max}</small></div><button class="round-button" data-action="exercise-info" data-name="${esc(name)}" aria-label="Vysvetliť cvik">i</button><button class="round-button" data-action="replace-exercise" data-id="${esc(plan.id)}" data-index="${index}" aria-label="Vymeniť cvik">↔</button><button class="round-button danger" data-action="remove-exercise" data-id="${esc(plan.id)}" data-index="${index}" aria-label="Odstrániť cvik" ${plan.exercises.length <= 1 ? "disabled" : ""}>−</button></div>`; }).join("")}</div>
+  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Upraviť tréning</h2><p class="muted small">Premenuj tréning a vymeň, pridaj alebo odstráň cviky.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div>
+    <label class="field-label" for="plan-name">Názov tréningu</label><div class="name-edit-row"><input id="plan-name" class="text-input" maxlength="36" value="${esc(plan.title)}"><button class="button secondary" data-action="save-plan-name" data-id="${esc(plan.id)}">Uložiť</button></div>
+    <div id="editor-list">${plan.exercises.map((name, index) => { const ex = exInfo(name); return `<div class="exercise-row"><div class="exercise-copy"><strong>${esc(nameLabel(name))}</strong><small>${esc(ex.group)} · ${ex.sets} × ${ex.min}–${ex.max}</small></div><button class="round-button" data-action="exercise-info" data-name="${esc(name)}" aria-label="Vysvetliť cvik">i</button><button class="round-button" data-action="rename-exercise" data-name="${esc(name)}" data-id="${esc(plan.id)}" aria-label="Premenovať cvik">✎</button><button class="round-button" data-action="replace-exercise" data-id="${esc(plan.id)}" data-index="${index}" aria-label="Vymeniť cvik">↔</button><button class="round-button danger" data-action="remove-exercise" data-id="${esc(plan.id)}" data-index="${index}" aria-label="Odstrániť cvik" ${plan.exercises.length <= 1 ? "disabled" : ""}>−</button></div>`; }).join("")}</div>
     <div class="editor-actions"><button class="button secondary" data-action="add-exercise" data-id="${esc(plan.id)}">＋ Pridať cvik</button><button class="button primary" data-action="close-overlay">Hotovo</button></div>
     <p class="notice">Každý cvik má prednastavené 3 série po 8–12 opakovaní. Váhu zvoľ tak, aby si udržal/a pohodlnú techniku.</p>
   </section></div>`;
@@ -207,17 +289,26 @@ function exercisePicker(planId, index, mode) {
     const preferred = new Set([...(current.alternatives || []), ...LIBRARY.filter(item => item.group === current.group).map(item => item.name)]);
     choices = choices.sort((a, b) => Number(preferred.has(b.name)) - Number(preferred.has(a.name)));
   }
-  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>${mode === "add" ? "Pridať cvik" : mode === "session" ? "Obmeniť cvik" : "Vybrať alternatívu"}</h2><p class="muted small">Vyber cvik zo zoznamu. Pri každom si môžeš otvoriť vysvetlenie.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div><div class="choice-list">${choices.map(item => `<div class="choice-row"><div><strong>${esc(nameLabel(item.name))}</strong><small>${esc(item.group)}</small></div><button class="round-button" data-action="exercise-info" data-name="${esc(item.name)}" aria-label="Vysvetliť cvik">i</button><button class="button secondary" data-action="choose-exercise" data-plan="${esc(planId)}" data-index="${index ?? ""}" data-mode="${mode}" data-name="${esc(item.name)}">Vybrať</button></div>`).join("")}</div></section></div>`;
+  const customChoices = data.customExercises.filter(item => (!current || item.id !== current.name) && (mode !== "add" || !plan.exercises.includes(item.id)));
+  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>${mode === "add" ? "Pridať cvik" : mode === "session" ? "Obmeniť cvik" : "Vybrať alternatívu"}</h2><p class="muted small">Vyber cvik zo zoznamu. Pri každom si môžeš otvoriť vysvetlenie.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div><div class="choice-list">${choices.map(item => `<div class="choice-row"><div><strong>${esc(nameLabel(item.name))}</strong><small>${esc(item.group)}</small></div><button class="round-button" data-action="exercise-info" data-name="${esc(item.name)}" aria-label="Vysvetliť cvik">i</button><button class="button secondary" data-action="choose-exercise" data-plan="${esc(planId)}" data-index="${index ?? ""}" data-mode="${mode}" data-name="${esc(item.name)}">Vybrať</button></div>`).join("")}${customChoices.map(item => `<div class="choice-row"><div><strong>${esc(nameLabel(item.id))}</strong><small>${esc(item.group)} · vlastný cvik</small></div><button class="round-button" data-action="exercise-info" data-name="${esc(item.id)}" aria-label="Vysvetliť cvik">i</button><button class="button secondary" data-action="choose-exercise" data-plan="${esc(planId)}" data-index="${index ?? ""}" data-mode="${mode}" data-name="${esc(item.id)}">Vybrať</button></div>`).join("")}</div><button class="button primary full" data-action="create-custom-exercise" data-plan="${esc(planId)}" data-index="${index ?? ""}" data-mode="${mode}">＋ Vytvoriť vlastný cvik</button></section></div>`;
+}
+function createPlanSheet() {
+  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Nový tréning</h2><p class="muted small">Pomenuj ho, potom si vyber cviky.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div><label class="field-label" for="new-plan-name">Názov tréningu</label><input id="new-plan-name" class="text-input" maxlength="36" placeholder="Napríklad Upper body"><button class="button primary full" style="margin-top:12px" data-action="save-new-plan">Vytvoriť tréning</button></section></div>`;
+  document.querySelector("#new-plan-name")?.focus();
+}
+function customExerciseSheet(planId, index, mode) {
+  const groups = [...new Set(LIBRARY.map(item => item.group))];
+  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Vlastný cvik</h2><p class="muted small">Cvik sa uloží do tvojho zoznamu a budeš ho môcť pridávať do tréningov.</p></div><button class="sheet-close" data-action="back-to-picker" data-plan="${esc(planId)}" data-index="${index ?? ""}" data-mode="${mode}" aria-label="Späť">‹</button></div><label class="field-label" for="custom-exercise-name">Názov cviku</label><input id="custom-exercise-name" class="text-input" maxlength="48" placeholder="Napríklad Kladivové zdvihy"><label class="field-label" for="custom-exercise-group">Svalová skupina</label><select id="custom-exercise-group" class="select">${groups.map(group => `<option>${esc(group)}</option>`).join("")}<option>Celé telo</option><option>Vlastná skupina</option></select><div class="grid2 section"><div><label class="field-label" for="custom-exercise-sets">Pracovné série</label><input id="custom-exercise-sets" class="text-input" type="number" min="1" max="10" value="3"></div><div><label class="field-label" for="custom-exercise-min">Opakovania od</label><input id="custom-exercise-min" class="text-input" type="number" min="1" max="50" value="8"></div></div><label class="field-label" for="custom-exercise-max">Opakovania do</label><input id="custom-exercise-max" class="text-input" type="number" min="1" max="50" value="12"><button class="button primary full section" data-action="save-custom-exercise" data-plan="${esc(planId)}" data-index="${index ?? ""}" data-mode="${mode}">Uložiť a pridať do tréningu</button></section></div>`;
+  document.querySelector("#custom-exercise-name")?.focus();
+}
+function renameExerciseSheet(exerciseId, planId) {
+  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Premenovať cvik</h2><p class="muted small">Zmena názvu sa zobrazí v tréningoch a v histórii.</p></div><button class="sheet-close" data-action="back-to-plan" data-id="${esc(planId)}" aria-label="Späť">‹</button></div><label class="field-label" for="rename-exercise-name">Názov cviku</label><input id="rename-exercise-name" class="text-input" maxlength="48" value="${esc(nameLabel(exerciseId))}"><button class="button primary full section" data-action="save-exercise-name" data-name="${esc(exerciseId)}" data-id="${esc(planId)}">Uložiť názov</button></section></div>`;
+  document.querySelector("#rename-exercise-name")?.focus();
 }
 function startSession(planId) {
   const plan = data.plans.find(item => item.id === planId);
-  if (!plan) return;
-  activeSession = { planId, title: plan.title, exercises: plan.exercises.map(name => {
-    const info = exInfo(name), last = previousSets(name);
-    const count = Math.max(info.sets, last.length);
-    const targetSets = Math.max(info.sets, last.filter(set => !set.warmup).length);
-    return { name, group: info.group, min: info.min, max: info.max, targetSets, sets: Array.from({ length: count }, (_, index) => ({ weight: last[index]?.weight ?? last.at(-1)?.weight ?? 0, reps: last[index]?.reps ?? info.min, warmup: Boolean(last[index]?.warmup), done: false })) };
-  }) };
+  if (!plan || !plan.exercises.length) return;
+  activeSession = { planId, title: plan.title, exercises: plan.exercises.map(makeSessionExercise) };
   saveActiveSession();
   render();
 }
@@ -249,13 +340,38 @@ function renderSession() {
   const canFinish = activeSession.exercises.some(exercise => exercise.sets.some(set => set.done));
   return `<section class="page"><div class="session-head"><p class="eyebrow">${esc(activeSession.title.toUpperCase())}${testState.enabled ? ` · TEST ${esc(testWeekLabel().toUpperCase())}` : ""}</p><h1 class="session-title">Zapisuj série</h1><p class="muted small">Váhy z posledného tréningu sa predvyplnia. Prepni „Prac.“ na „Rozc.“ pri rozcvičovacej sérii.</p></div>${rows}<button class="button primary full" data-action="finish-session" ${canFinish ? "" : "disabled"}>Dokončiť tréning</button><button class="button ghost full" style="margin-top:8px" data-action="cancel-session">Zrušiť tréning</button></section>`;
 }
+function makeSessionExercise(name) {
+  const info = exInfo(name), last = previousSets(name), count = Math.max(info.sets || 3, last.length);
+  const targetSets = Math.max(info.sets || 3, last.filter(set => !set.warmup).length);
+  return { name, group: info.group, min: info.min || 8, max: info.max || 12, targetSets, sets: Array.from({length:count},(_,index)=>({weight:last[index]?.weight ?? last.at(-1)?.weight ?? 0,reps:last[index]?.reps ?? info.min ?? 8,warmup:Boolean(last[index]?.warmup),done:false})) };
+}
+function dateKey(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+}
+function renderHistory() {
+  const year = historyMonth.getFullYear(), month = historyMonth.getMonth();
+  const monthRecords = data.records.filter(record => { const date = new Date(record.date); return date.getFullYear() === year && date.getMonth() === month; });
+  if (!monthRecords.some(record => dateKey(record.date) === historyDay) && monthRecords.length) historyDay = dateKey([...monthRecords].sort((a,b) => new Date(b.date)-new Date(a.date))[0].date);
+  const firstDay = new Date(year, month, 1), mondayOffset = (firstDay.getDay()+6)%7, daysInMonth = new Date(year,month+1,0).getDate();
+  const monthTitle = historyMonth.toLocaleDateString("sk-SK", { month:"long", year:"numeric" });
+  const weekdays = ["Po","Ut","St","Št","Pi","So","Ne"].map(day => `<span class="calendar-weekday">${day}</span>`).join("");
+  const cells = Array.from({length:mondayOffset}, () => `<span class="calendar-empty"></span>`).join("") + Array.from({length:daysInMonth},(_,index) => {
+    const date = new Date(year,month,index+1), key = dateKey(date), count = data.records.filter(record => dateKey(record.date) === key).length;
+    return `<button class="calendar-day ${key===historyDay?"selected":""} ${count?"has-workout":""} ${key===dateKey(new Date())?"today":""}" data-action="select-history-day" data-date="${key}" aria-label="${date.toLocaleDateString("sk-SK",{day:"numeric",month:"long"})}${count?`, ${count} tréningy`:""}">${index+1}${count?`<i>${count}</i>`:""}</button>`;
+  }).join("");
+  const selectedRecords = data.records.filter(record => dateKey(record.date) === historyDay).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const allRecords = [...data.records].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const recordDetail = record => { const count = (record.exercises||[]).length, word = count === 1 ? "cvik" : count < 5 ? "cviky" : "cvikov"; return `<details class="history-record"><summary><strong>${esc(record.planName || "Tréning")}</strong><span>${new Date(record.date).toLocaleTimeString("sk-SK",{hour:"2-digit",minute:"2-digit"})} · ${count} ${word}</span></summary><div class="history-exercises">${(record.exercises||[]).map(exercise=>`<div class="history-exercise"><strong>${esc(nameLabel(exercise.name))}</strong><small>${(exercise.sets||[]).map((set,index)=>`${set.warmup?"Rozc.":`S${index+1}`} ${fmt(set.weight)} kg × ${fmt(set.reps)}`).join(" · ")}</small></div>`).join("")}</div></details>`; };
+  return `<section class="page">${pageHeader("História", "TVOJE ODCVIČENÉ TRÉNINGY")}<article class="card calendar-card"><div class="calendar-heading"><button class="round-button" data-action="history-prev" aria-label="Predchádzajúci mesiac">‹</button><h2>${esc(monthTitle)}</h2><button class="round-button" data-action="history-next" aria-label="Nasledujúci mesiac">›</button></div><div class="calendar-grid">${weekdays}${cells}</div></article><section class="section"><h2>${new Date(`${historyDay}T12:00:00`).toLocaleDateString("sk-SK",{weekday:"long",day:"numeric",month:"long"})}</h2>${selectedRecords.length?selectedRecords.map(recordDetail).join(""):`<div class="notice">V tento deň zatiaľ nemáš uložený tréning.</div>`}</section><section class="section"><h2>Všetky tréningy</h2>${allRecords.length?allRecords.map(record=>`<p class="history-date-label">${new Date(record.date).toLocaleDateString("sk-SK",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p>${recordDetail(record)}`).join(""):`<div class="notice">Po dokončení prvého tréningu sa tu zobrazí tvoja história.</div>`}</section></section>`;
+}
 function renderProgress() {
   const names = [...new Set([...data.records.flatMap(record => record.exercises.map(item => item.name)), ...data.plans.flatMap(plan => plan.exercises)])].sort();
   if (!names.includes(selectedExercise)) selectedExercise = names[0] || "Leg press";
-  const points = data.records.flatMap(record => record.exercises.filter(item => item.name === selectedExercise).flatMap(item => item.sets.map(set => ({ date: record.date, weight: Number(set.weight) || 0 })))).sort((a, b) => new Date(a.date) - new Date(b.date));
+  const points = data.records.flatMap(record => record.exercises.filter(item => item.name === selectedExercise).flatMap(item => item.sets.filter(set => !set.warmup).map(set => ({ date: record.date, weight: Number(set.weight) || 0 })))).sort((a, b) => new Date(a.date) - new Date(b.date));
   const best = points.length ? Math.max(...points.map(point => point.weight)) : 0;
   return `<section class="page">${pageHeader("Tvoj progres", "SLEDUJ, AKO SILNIEŠ")}
-    <select class="select" id="exercise-select" aria-label="Vyber cvik">${names.map(name => `<option ${name === selectedExercise ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>
+    <select class="select" id="exercise-select" aria-label="Vyber cvik">${names.map(name => `<option value="${esc(name)}" ${name === selectedExercise ? "selected" : ""}>${esc(nameLabel(name))}</option>`).join("")}</select>
     <div class="grid2 section"><article class="card metric"><div class="label">OSOBNÝ REKORD</div><strong>${fmt(best)} kg</strong><div class="hint">${esc(selectedExercise)}</div></article><article class="card metric"><div class="label">TRÉNINGY</div><strong>${data.records.length}</strong><div class="hint">zaznamenané spolu</div></article></div>
     <section class="section"><p class="section-title">VÝVOJ PRACOVNEJ VÁHY</p><article class="card chart-card">${points.length ? chartSvg(points) : `<div class="empty">Po prvom tréningu sa tu zobrazí graf váhy.</div>`}</article></section>
     <section class="section"><div style="display:flex;justify-content:space-between;align-items:center"><h2>Telesná hmotnosť</h2><button class="round-button" data-action="add-weigh-in" aria-label="Pridať hmotnosť">＋</button></div><p class="muted small">Voliteľné: raz týždenne si zapíš hmotnosť.</p><div class="record-list">${[...data.weighIns].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,8).map(item=>`<div class="record-row"><span>${dateLabel(item.date)}</span><strong>${fmt(item.kg)} kg</strong></div>`).join("") || `<div class="notice">Zatiaľ nemáš žiadne merania.</div>`}</div></section>
@@ -279,7 +395,7 @@ function renderSettings() {
     <section class="section"><p class="section-title">SKÚŠKA UKLADANIA</p><article class="card"><p class="muted small">Vyskúšaj uloženie série a návrat o týždeň. Skúška používa oddelené ukážkové údaje a tvoje skutočné tréningy nemení.</p>${testState.enabled ? `<div class="test-week-row"><strong>${esc(testWeekLabel())}</strong><div class="button-row"><button class="button secondary" data-action="test-prev-week">← Týždeň</button><button class="button secondary" data-action="test-next-week">Týždeň →</button></div><button class="button ghost full" style="margin-top:9px" data-action="end-test">Ukončiť skúšku a vrátiť sa k mojim tréningom</button></div>` : `<button class="button secondary full" data-action="start-test">Spustiť testovací režim</button>`}</article></section>
     <section class="section"><p class="section-title">TVOJE ÚDAJE</p><article class="card"><p class="storage-status"><span class="green-dot"></span><span id="persistence-status">${esc(persistence)}</span></p><p class="muted small">Tréningy sa ukladajú na tomto iPhone. Aplikácia neposiela tvoje tréningové údaje na server.</p><div class="button-row"><button class="button secondary" data-action="export-backup">Uložiť zálohu</button><button class="button ghost" data-action="import-backup">Obnoviť zálohu</button></div></article></section>
     <section class="section"><p class="section-title">INŠTALÁCIA</p><article class="card callout">V Safari otvor stránku aplikácie, ťukni na <strong>Zdieľať</strong> a vyber <strong>Pridať na plochu</strong>. Potom ju otvor ikonou „Séria“. Po prvom načítaní funguje aj bez internetu.</article></section>
-    <section class="section"><p class="section-title">O APLIKÁCII</p><article class="card callout">Dva upraviteľné full-body plány, checklist sérií, návrh progresu, osobné rekordy a voliteľné meranie hmotnosti.</article></section>
+    <section class="section"><p class="section-title">O APLIKÁCII</p><article class="card callout">Upraviteľné tréningy, vlastné cviky, história v kalendári, checklist sérií, návrh progresu, osobné rekordy a voliteľné meranie hmotnosti.</article></section>
   </section>`;
 }
 
@@ -315,7 +431,7 @@ function importBackup(file) {
       const parsed = JSON.parse(String(reader.result));
       const candidate = parsed.data || parsed;
       if (!Array.isArray(candidate.plans) || !Array.isArray(candidate.records) || !Array.isArray(candidate.weighIns)) throw new Error("Nesprávny formát zálohy.");
-      data = candidate; persist(); closeOverlay(); render(); showToast("Záloha bola obnovená.");
+      data = { ...structuredClone(DEFAULT_DATA), ...candidate, customExercises: Array.isArray(candidate.customExercises) ? candidate.customExercises : [], exerciseNames: candidate.exerciseNames || {} }; persist(); closeOverlay(); render(); showToast("Záloha bola obnovená.");
     } catch (_) { showToast("Tento súbor nie je platná záloha Séria."); }
   };
   reader.readAsText(file);
@@ -329,6 +445,43 @@ document.addEventListener("click", event => {
   const { action, id, index, set, mode, name } = button.dataset;
   if (action === "start-plan") startSession(id);
   else if (action === "edit-plan") planEditor(id);
+  else if (action === "create-plan") createPlanSheet();
+  else if (action === "save-new-plan") {
+    const title = document.querySelector("#new-plan-name")?.value.trim();
+    if (!title) { document.querySelector("#new-plan-name")?.focus(); return; }
+    const plan = { id: crypto.randomUUID(), title, subtitle: "Vlastný tréning", exercises: [] };
+    data.plans.push(plan); persist(); closeOverlay(); tab = "plans"; render(); planEditor(plan.id);
+  }
+  else if (action === "save-plan-name") {
+    const plan = data.plans.find(item => item.id === id), title = document.querySelector("#plan-name")?.value.trim();
+    if (plan && title) { plan.title = title; persist(); planEditor(id); showToast("Názov tréningu sa uložil."); }
+  }
+  else if (action === "rename-exercise") renameExerciseSheet(name, id);
+  else if (action === "save-exercise-name") {
+    const newName = document.querySelector("#rename-exercise-name")?.value.trim(), custom = data.customExercises.find(item => item.id === name);
+    if (!newName) { document.querySelector("#rename-exercise-name")?.focus(); return; }
+    if (custom) custom.name = newName;
+    else { data.exerciseNames = data.exerciseNames || {}; data.exerciseNames[name] = newName; }
+    persist(); planEditor(id); showToast("Názov cviku sa uložil aj v histórii.");
+  }
+  else if (action === "create-custom-exercise") customExerciseSheet(button.dataset.plan, button.dataset.index === "" ? null : Number(button.dataset.index), button.dataset.mode);
+  else if (action === "save-custom-exercise") {
+    const title = document.querySelector("#custom-exercise-name")?.value.trim(), group = document.querySelector("#custom-exercise-group")?.value || "Vlastná skupina";
+    const sets = Math.min(10, Math.max(1, numberValue(document.querySelector("#custom-exercise-sets")?.value) || 3));
+    const min = Math.min(50, Math.max(1, numberValue(document.querySelector("#custom-exercise-min")?.value) || 8));
+    const max = Math.min(50, Math.max(min, numberValue(document.querySelector("#custom-exercise-max")?.value) || 12));
+    if (!title) { document.querySelector("#custom-exercise-name")?.focus(); return; }
+    const custom = { id: `custom:${crypto.randomUUID()}`, name: title, group, alternatives: [], sets, min, max };
+    data.customExercises = data.customExercises || []; data.customExercises.push(custom);
+    const plan = data.plans.find(item => item.id === button.dataset.plan), customMode = button.dataset.mode, customIndex = button.dataset.index === "" ? null : Number(button.dataset.index);
+    if (customMode === "session" && activeSession && customIndex != null) activeSession.exercises[customIndex] = makeSessionExercise(custom.id);
+    else if (plan) { if (customMode === "add") plan.exercises.push(custom.id); else if (customIndex != null) plan.exercises[customIndex] = custom.id; }
+    persist(); saveActiveSession(); closeOverlay(); render();
+    if (!activeSession && plan) planEditor(plan.id);
+    showToast("Vlastný cvik sa pridal do tréningu.");
+  }
+  else if (action === "back-to-picker") exercisePicker(button.dataset.plan, button.dataset.index === "" ? null : Number(button.dataset.index), button.dataset.mode);
+  else if (action === "back-to-plan") planEditor(id);
   else if (action === "close-overlay") closeOverlay();
   else if (action === "back-overlay") { overlay.innerHTML = overlayBackContent; overlayBackContent = ""; }
   else if (action === "exercise-info") showExerciseInfo(name);
@@ -337,8 +490,7 @@ document.addEventListener("click", event => {
   else if (action === "choose-exercise") {
     const plan = data.plans.find(item => item.id === button.dataset.plan);
     if (mode === "session" && activeSession) {
-      const info = exInfo(name), last = previousSets(name), count = Math.max(info.sets, last.length), targetSets = Math.max(info.sets, last.filter(set => !set.warmup).length);
-      activeSession.exercises[Number(index)] = { name, group: info.group, min: info.min, max: info.max, targetSets, sets: Array.from({ length: count }, (_, setIndex) => ({ weight: last[setIndex]?.weight ?? last.at(-1)?.weight ?? 0, reps: last[setIndex]?.reps ?? info.min, warmup: Boolean(last[setIndex]?.warmup), done: false })) };
+      activeSession.exercises[Number(index)] = makeSessionExercise(name);
       saveActiveSession(); closeOverlay(); render(); showToast("Cvik sa zmenil iba v tomto tréningu.");
     } else {
       if (plan) { if (mode === "add") plan.exercises.push(name); else plan.exercises[Number(index)] = name; persist(); }
@@ -367,6 +519,9 @@ document.addEventListener("click", event => {
   else if (action === "test-prev-week") shiftTestWeek(-1);
   else if (action === "test-next-week") shiftTestWeek(1);
   else if (action === "end-test") endTestMode();
+  else if (action === "history-prev") { historyMonth = new Date(historyMonth.getFullYear(),historyMonth.getMonth()-1,1); historyDay = dateKey(historyMonth); render(); }
+  else if (action === "history-next") { historyMonth = new Date(historyMonth.getFullYear(),historyMonth.getMonth()+1,1); historyDay = dateKey(historyMonth); render(); }
+  else if (action === "select-history-day") { historyDay = button.dataset.date; render(); }
   else if (action === "add-weigh-in") showWeightSheet();
   else if (action === "save-weigh-in") {
     const kg = numberValue(document.querySelector("#weight-entry")?.value);

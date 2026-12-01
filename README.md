@@ -9,21 +9,24 @@ Toto je verzia ako webová aplikácia pre plochu iPhonu. Nepotrebuje App Store, 
 3. Otvor novú ikonu pri pripojení na internet, aby sa načítali offline súbory.
 4. Potom aplikáciu môžeš spúšťať z plochy aj bez internetu.
 
+Po zverejnení novej verzie zostáva ikona na ploche rovnaká. Pri ďalšom otvorení s internetom si aplikácia načíta aktualizované súbory; ak ešte vidíš starú verziu, úplne ju zavri a znovu otvor, keď si online. Znova ju pridávať na plochu netreba.
+
 Aplikácia je zdarma hostovaná cez GitHub Pages. Repozitár a zdrojový kód sú verejné. Tréningové záznamy zostávajú v úložisku aplikácie na iPhone a stránka ich na server nenahráva. GitHub uvádza, že pri návšteve Pages zaznamenáva IP adresu kvôli bezpečnosti. [GitHub Pages – dostupnosť](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) · [údaje o návštevách](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection)
 
 ## Zálohovanie tréningov
 
-V **Nastavenia** použi **Uložiť zálohu**. Na iPhone si v zdieľacom okne vyber **Uložiť do Súborov**. Ak v budúcnosti vymeníš iPhone alebo sa lokálne úložisko vymaže, cez **Obnoviť zálohu** načítaš JSON súbor späť.
+Dokončený tréning sa automaticky uloží v aplikácii na iPhone. Ďalší raz stačí otvoriť tréning a posledné série sa predvyplnia; **Uložiť zálohu** netreba stláčať po každom tréningu. V **Nastavenia** môžeš zálohu občas uložiť cez **Uložiť zálohu**. Na iPhone si v zdieľacom okne vyber **Uložiť do Súborov**. Ak v budúcnosti vymeníš iPhone alebo sa lokálne úložisko vymaže, cez **Obnoviť zálohu** načítaš JSON súbor späť.
 
 Aplikácia zároveň požiada iOS o trvalý režim úložiska. WebKit uvádza, že môže dáta odstrániť pri nedostatku miesta alebo po dlhom nepoužívaní a že udelenie trvalého režimu závisí od jeho pravidiel. Preto si zálohu občas ulož do Súborov; je to bezplatné a dáta zostanú pod tvojou kontrolou. [WebKit: pravidlá úložiska](https://webkit.org/blog/14403/updates-to-storage-policy/)
 
 ## Obsah
 
-- Dva upraviteľné full-body plány A/B pre dve návštevy fitka týždenne.
-- Zoznam cvikov s alternatívami a možnosťou pridania či odstránenia cvikov.
+- Upraviteľné a pomenovateľné tréningy; môžeš vytvoriť nové plány aj pomenovať cviky podľa seba.
+- Katalóg cvikov s alternatívami a možnosťou pridania vlastných cvikov.
 - Záznam váhy a opakovaní pre každú sériu, pridanie alebo odobratie série a označenie rozcvičovacích sérií.
 - Pri otvorení tréningu sa predvyplnia posledné váhy a počet sérií daného cviku.
-- Vysvetlenie polohy, pohybu a technických tipov pri cvikoch priamo v aplikácii.
+- Kreslené schémy polohy a pohybu spolu s technickými tipmi priamo v sprievodcovi cvikom.
+- História tréningov s mesačným kalendárom a detailom váh a opakovaní.
 - Návrh progresu pri splnení horného limitu opakovaní vo všetkých sériách.
 - Graf váh a osobné rekordy.
 - Voliteľný týždenný záznam telesnej hmotnosti.
