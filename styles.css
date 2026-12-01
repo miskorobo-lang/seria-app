@@ -65,20 +65,27 @@ p { line-height: 1.45; }
 .editor-actions { display: flex; justify-content: space-between; margin: 15px 0 5px; }
 .session-head { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 10px 0 14px; }
 .session-title { font-size: 27px; font-weight: 850; margin: 0 0 7px; }
-.set-head, .set-row { display: grid; grid-template-columns: 42px minmax(58px,1fr) minmax(58px,1fr) 40px; gap: 8px; align-items: center; }
+.set-head, .set-row { display: grid; grid-template-columns: 42px minmax(52px,1fr) minmax(52px,1fr) 30px 26px; gap: 6px; align-items: center; }
 .set-head { color: var(--muted); font-weight: 800; font-size: 10px; letter-spacing: .5px; padding: 2px 0 7px; }
 .set-row { margin-top: 7px; }
-.set-index { color: var(--lime); font-weight: 800; }
+.set-index { color: var(--lime); font-weight: 800; display: grid; justify-items: start; gap: 2px; }
+.set-kind { padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 9px; font-weight: 700; }
+.set-kind.warmup { color: #ffd27b; }
 .field { width: 100%; min-width: 0; color: var(--text); border: 1px solid transparent; background: var(--raised); border-radius: 10px; padding: 12px 7px; text-align: center; outline: none; font-size: 16px; }
 .field:focus { border-color: var(--lime); }
 .check-set { background: transparent; border: 0; color: var(--muted); font-size: 26px; line-height: 1; }
 .check-set.done { color: var(--lime); }
+.remove-set { border: 0; border-radius: 9px; width: 25px; height: 30px; background: transparent; color: #ff8585; font-size: 20px; }
+.remove-set:disabled { visibility: hidden; }
 .suggestion { color: var(--lime); font-size: 12px; margin: 10px 0 5px; }
 .last-line { color: var(--muted); font-size: 11px; margin: 0 0 12px; line-height: 1.4; }
 .exercise-session { margin-bottom: 11px; }
 .exercise-session .exercise-row { padding-top: 2px; }
 .exercise-toggle { display: flex; justify-content: space-between; width: 100%; color: var(--text); background: transparent; border: 0; text-align: left; padding: 0; }
 .exercise-toggle span:last-child { color: var(--muted); }
+.exercise-session-title { display: flex; align-items: center; gap: 8px; }
+.exercise-session-title .exercise-toggle { flex: 1; min-width: 0; }
+.exercise-session-title .round-button { flex: none; width: 36px; height: 36px; }
 .add-set { color: var(--lime); border: 0; background: transparent; padding: 11px 0 0; font-weight: 700; font-size: 12px; }
 .select, .text-input { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 13px; padding: 11px 13px; background: var(--surface); color: var(--text); }
 .chart-card { overflow: hidden; }
@@ -101,6 +108,16 @@ p { line-height: 1.45; }
 .choice-list { display: grid; gap: 8px; margin: 14px 0; }
 .choice { text-align: left; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 13px; padding: 13px; }
 .choice small { display: block; color: var(--muted); padding-top: 4px; }
+.choice-row { display: flex; align-items: center; gap: 8px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 13px; padding: 9px; }
+.choice-row > div { flex: 1; min-width: 0; padding-left: 4px; }
+.choice-row strong { display: block; font-size: 13px; }
+.choice-row small { display: block; color: var(--muted); padding-top: 4px; font-size: 11px; }
+.choice-row .button { min-height: 38px; padding: 8px 10px; }
+.guide-steps { display: grid; gap: 12px; padding-left: 22px; margin: 16px 0 22px; color: var(--text); font-size: 14px; line-height: 1.5; }
+.guide-steps li { padding-left: 4px; }
+.test-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -8px 0 16px; padding: 10px 12px; border: 1px solid rgba(197,244,61,.35); border-radius: 12px; color: var(--lime); font-size: 10px; font-weight: 800; letter-spacing: .3px; }
+.test-banner button { border: 0; background: transparent; color: var(--lime); font-size: 11px; font-weight: 750; white-space: nowrap; }
+.test-week-row { display: grid; gap: 10px; }
 .notice { border-radius: 13px; padding: 12px; color: var(--muted); background: var(--surface); font-size: 12px; line-height: 1.45; }
 .storage-status { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; }
 .green-dot { background: var(--lime); width: 8px; height: 8px; border-radius: 50%; }

@@ -21,8 +21,11 @@ Aplikácia zároveň požiada iOS o trvalý režim úložiska. WebKit uvádza, �
 
 - Dva upraviteľné full-body plány A/B pre dve návštevy fitka týždenne.
 - Zoznam cvikov s alternatívami a možnosťou pridania či odstránenia cvikov.
-- Záznam váhy a opakovaní pre každú sériu a checklist dokončenia.
+- Záznam váhy a opakovaní pre každú sériu, pridanie alebo odobratie série a označenie rozcvičovacích sérií.
+- Pri otvorení tréningu sa predvyplnia posledné váhy a počet sérií daného cviku.
+- Vysvetlenie polohy, pohybu a technických tipov pri cvikoch priamo v aplikácii.
 - Návrh progresu pri splnení horného limitu opakovaní vo všetkých sériách.
 - Graf váh a osobné rekordy.
 - Voliteľný týždenný záznam telesnej hmotnosti.
 - Záloha a obnova dát zo súboru.
+- Oddelený skúšobný režim v Nastaveniach na overenie uloženia záznamov medzi týždňami; nemení skutočné tréningy.

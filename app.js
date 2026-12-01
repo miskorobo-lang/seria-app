@@ -1,4 +1,6 @@
 const STORE_KEY = "seria-training-v1";
+const TEST_STORE_KEY = "seria-training-test-v1";
+const TEST_STATE_KEY = "seria-training-test-state-v1";
 const LIBRARY = [
   ["Leg press", "Nohy", ["Goblet drep", "Drep na multipresse"]],
   ["Rumunský mŕtvy ťah s jednoručkami", "Zadná strana nôh", ["Zakopávanie v sede", "Hip thrust"]],
@@ -33,19 +35,32 @@ const app = document.querySelector("#app");
 const overlay = document.querySelector("#overlay");
 const nav = document.querySelector(".tabbar");
 const fileInput = document.querySelector("#import-file");
-let data = loadData();
+let testState = loadTestState();
+let data = loadData(testState.enabled ? TEST_STORE_KEY : STORE_KEY);
 let tab = "home";
 let activeSession = loadActiveSession();
 let selectedExercise = "Leg press";
 let persistence = "Kontrola zabezpečenia úložiska…";
 let toastTimer;
+let overlayBackContent = "";
 
-function loadData() {
+function loadData(key = STORE_KEY) {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+    const saved = JSON.parse(localStorage.getItem(key));
     if (saved && Array.isArray(saved.plans) && Array.isArray(saved.records) && Array.isArray(saved.weighIns)) return saved;
   } catch (_) {}
   return structuredClone(DEFAULT_DATA);
+}
+function loadTestState() {
+  try { return { enabled: false, weekShift: 0, ...(JSON.parse(localStorage.getItem(TEST_STATE_KEY)) || {}) }; }
+  catch (_) { return { enabled: false, weekShift: 0 }; }
+}
+function persistTestState() { localStorage.setItem(TEST_STATE_KEY, JSON.stringify(testState)); }
+function simulatedNow() { return new Date(Date.now() + (testState.enabled ? testState.weekShift * 7 * 86400000 : 0)); }
+function testWeekLabel() {
+  if (!testState.weekShift) return "aktuálny týždeň";
+  const count = Math.abs(testState.weekShift), unit = count === 1 ? "týždeň" : count < 5 ? "týždne" : "týždňov";
+  return testState.weekShift > 0 ? `o ${count} ${unit} neskôr` : `${count} ${unit} predtým`;
 }
 function loadActiveSession() {
   try { return JSON.parse(localStorage.getItem("seria-active-session-v1")) || null; } catch (_) { return null; }
@@ -55,7 +70,22 @@ function saveActiveSession() {
   else localStorage.removeItem("seria-active-session-v1");
 }
 function persist() {
-  localStorage.setItem(STORE_KEY, JSON.stringify(data));
+  localStorage.setItem(testState.enabled ? TEST_STORE_KEY : STORE_KEY, JSON.stringify(data));
+}
+function beginTestMode() {
+  testState = { enabled: true, weekShift: 0 };
+  if (!localStorage.getItem(TEST_STORE_KEY)) localStorage.setItem(TEST_STORE_KEY, JSON.stringify(structuredClone(DEFAULT_DATA)));
+  persistTestState(); data = loadData(TEST_STORE_KEY); activeSession = null; saveActiveSession(); tab = "home"; render();
+  showToast("Skúška je oddelená od tvojich tréningov.");
+}
+function shiftTestWeek(amount) {
+  if (!testState.enabled) return;
+  testState.weekShift += amount; persistTestState(); render();
+}
+function endTestMode() {
+  testState.enabled = false; testState.weekShift = 0; persistTestState();
+  activeSession = null; saveActiveSession(); data = loadData(STORE_KEY); tab = "settings"; render();
+  showToast("Zobrazené sú tvoje uložené tréningy.");
 }
 function numberValue(value) { return Number(String(value ?? "").replace(",", ".")) || 0; }
 function esc(value) {
@@ -78,7 +108,7 @@ function render() {
   }
 }
 function recordsThisWeek() {
-  const now = new Date();
+  const now = simulatedNow();
   const day = (now.getDay() + 6) % 7;
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - day);
   start.setHours(0, 0, 0, 0);
@@ -92,6 +122,7 @@ function planCard(plan, action = "start-plan") {
 }
 function renderHome() {
   return `<section class="page">${pageHeader("Tvoj tréning")}
+    ${testState.enabled ? `<div class="test-banner">SKÚŠOBNÝ REŽIM · ${testWeekLabel()}<button data-action="test-next-week">Ďalší týždeň&nbsp; →</button></div>` : ""}
     <div class="grid2">
       <article class="card metric"><div class="label">TENTO TÝŽDEŇ</div><strong>${recordsThisWeek()} / 2</strong><div class="hint">tréningy</div></article>
       <article class="card metric"><div class="label">ZÁZNAMOV</div><strong>${data.records.length}</strong><div class="hint">dokončených tréningov</div></article>
@@ -107,11 +138,62 @@ function renderPlans() {
   </section>`;
 }
 function exInfo(name) { return LIBRARY.find(item => item.name === name) || { name, group: "Vlastný cvik", alternatives: [], sets: 3, min: 8, max: 12 }; }
+function nameLabel(name) { return ({ "Leg press": "Leg press (tlak na nohy)", "Hip thrust": "Hip thrust (zdvih panvy)", "Dead bug": "Mŕtvy chrobák (dead bug)", "Goblet drep": "Goblet drep (drep s jednoručkou)", "Plank": "Doska (plank)", "Glute bridge": "Mostík (glute bridge)", "Asistované zhyby": "Zhyby s dopomocou" })[name] || name; }
+const EXERCISE_GUIDES = {
+  "Leg press": ["Stehná, sedacie svaly", "Sadni si chrbtom k opierke a chodidlá polož približne na šírku ramien.", "Odomkni poistky, spúšťaj platformu pomaly len tak hlboko, aby sa panva neodlepila od sedadla. Potom vytlač platformu bez prudkého zamykania kolien.", "Kolenné kĺby smerujú za špičkami; spodnú časť chrbta drž opretú."],
+  "Rumunský mŕtvy ťah s jednoručkami": ["Zadné stehná, sedacie svaly", "Postav sa s jednoručkami pred stehnami a kolená mierne povoľ.", "Odsuň boky dozadu a spúšťaj činky tesne popri nohách. Keď cítiš ťah v zadných stehnách, zatlač boky dopredu a postav sa.", "Chrbát drž neutrálny; pohyb vychádza z bedier, nie z drepu."],
+  "Tlaky na stroji na prsia": ["Prsia, tricepsy", "Nastav sedadlo tak, aby rukoväti boli približne vo výške stredu hrudníka.", "Lopatky opri o podložku, vytlač rukoväti dopredu a kontrolovane ich vráť.", "Nezdvíhaj ramená k ušiam a neprepadávaj zápästiami."],
+  "Sťahovanie kladky na chrbát": ["Široký chrbtový sval, bicepsy", "Sadni si, zaisti stehná pod opierku a uchop tyč o trochu širšie než ramená.", "Stiahni ramená nadol a potiahni tyč pred hornú časť hrudníka. Pomaly ju vráť hore.", "Neťahaj tyč za hlavu ani sa výrazne nezakláňaj."],
+  "Príťahy v sede na kladke": ["Chrbát, bicepsy", "Sadni si vzpriamene a uchop držadlo s vystretými rukami.", "Potiahni lakte dozadu popri tele, krátko stiahni lopatky a kontrolovane vystri ruky.", "Nehúp sa trupom a nekrč ramená."],
+  "Tlaky na ramená na stroji": ["Ramená, tricepsy", "Nastav sedadlo tak, aby rukoväti začínali pri úrovni ramien.", "Vytlač rukoväti nad hlavu a pomaly ich spusti späť.", "Drž chrbát opretý a nezakláňaj sa."],
+  "Zakopávanie v sede": ["Zadné stehná", "Nastav opierku nad členkami a kolená zarovnaj s osou stroja.", "Pokrč kolená a potiahni valec dole a dozadu. Potom ho kontrolovane vráť.", "Zostaň opretý/á; nepúšťaj závažie prudko."],
+  "Predkopávanie": ["Predné stehná", "Nastav os stroja do úrovne kolien a valec polož pred členky.", "Vystri kolená, na chvíľu zatni stehná a pomaly spusti závažie.", "Neodrážaj závažie a neprehýbaj spodný chrbát."],
+  "Hip thrust": ["Sedacie svaly", "Opri hornú časť chrbta o lavičku a chodidlá polož pevne na zem.", "Zatlač cez päty a zdvihni boky, kým trup a stehná tvoria približne jednu líniu. Pomaly klesni.", "V hornej polohe neprehýbaj chrbát; pohyb ukonči zatnutím sedacích svalov."],
+  "Tlaky na šikmej lavičke s jednoručkami": ["Horná časť pŕs, tricepsy", "Nastav lavičku do mierneho sklonu a jednoručky drž po stranách hornej časti hrudníka.", "Vytlač činky hore nad hrudník a kontrolovane ich spusti.", "Lopatky nechaj opreté a zápästia drž nad lakťami."],
+  "Príťahy na stroji s oporou hrudníka": ["Chrbát, bicepsy", "Opri hrudník o podložku a uchop rukoväti s ramenami uvoľnenými dopredu.", "Potiahni lakte dozadu, krátko stiahni lopatky a pomaly vystri ruky.", "Neodrážaj sa od podložky a nekrč ramená."],
+  "Upažovanie s jednoručkami": ["Bočná časť ramien", "Postav sa s ľahkými jednoručkami pri stehnách a lakte mierne pokrč.", "Zdvihni ruky do strán približne do výšky ramien a pomaly ich spusti.", "Použi ľahkú váhu a nehúp trupom."],
+  "Tricepsové stláčanie kladky": ["Tricepsy", "Postav sa k hornej kladke, lakte drž pri bokoch a uchop držadlo.", "Vystri predlaktia smerom nadol, potom ich kontrolovane vráť do pravého uhla.", "Nehýb lakťami dopredu a dozadu."],
+  "Bicepsové zdvihy s jednoručkami": ["Bicepsy", "Postav sa vzpriamene s jednoručkami pri bokoch a dlaňami dopredu.", "Pokrč lakte a zdvihni činky k ramenám. Pomaly ich spusti.", "Lakte nechaj pri tele; nepomáhaj si švihom."],
+  "Výpony na lýtka v stoji": ["Lýtka", "Postav prednú časť chodidiel na plošinu a päty nechaj voľne za hranou.", "Zdvihni päty čo najvyššie a potom ich pomaly spusti do príjemného natiahnutia.", "Pohyb rob plynulo, bez pruženia."],
+  "Dead bug": ["Stred tela", "Ľahni si na chrbát, zdvihni kolená nad boky a ruky nad ramená.", "Spevni brucho a pomaly vystieraj protiľahlú ruku a nohu. Vráť ich a vymeň stranu.", "Spodný chrbát drž jemne pritlačený k podložke; skráť rozsah, ak sa odliepa."],
+  "Goblet drep": ["Stehná, sedacie svaly", "Drž jednu jednoručku pri hrudníku, chodidlá nastav približne na šírku ramien.", "Sadni si medzi boky s kolenami smerujúcimi za špičkami a potom sa zatlač do stoja.", "Chrbát drž pevný a päty na podlahe."],
+  "Drep na multipresse": ["Stehná, sedacie svaly", "Postav sa pod tyč multipressu, chodidlá daj mierne pred os tyče.", "Odomkni tyč, kontrolovane klesaj do drepu a potom sa vytlač späť nahor.", "Začni ľahko a klesaj len do pohodlného rozsahu; kolená drž v smere špičiek."],
+  "Zakopávanie v ľahu": ["Zadné stehná", "Ľahni si na stroj tak, aby valec bol tesne nad pätami a kolená pri osi.", "Pokrč kolená a priblíž päty k sedacím svalom. Pomaly spusti späť.", "Boky nechaj na podložke a vyhni sa švihu."],
+  "Pallof press": ["Stred tela, šikmé brušné svaly", "Postav sa bokom ku kladke alebo gume a drž držadlo pri hrudníku.", "Spevni brucho, vytlač ruky pred seba a odolávaj ťahu do strany. Vráť ruky a vymeň stranu.", "Trup aj boky drž rovno; začni s malým odporom."],
+  "Plank": ["Stred tela", "Opri sa o predlaktia a špičky, lakte maj pod ramenami.", "Spevni brucho a sedacie svaly, telo drž v jednej línii a pokojne dýchaj.", "Ak sa prehýba chrbát, skráť výdrž alebo opri kolená."],
+  "Výpady": ["Stehná, sedacie svaly", "Postav sa stabilne s chodidlami na šírku bokov.", "Urob krok dozadu alebo dopredu, pokrč obe kolená v pohodlnom rozsahu a vráť sa do stoja.", "Začni bez záťaže, trup drž vzpriamený a koleno veď v smere špičky."],
+  "Kliky": ["Prsia, ramená, tricepsy", "Opri dlane o zem o trochu širšie než ramená; telo spevni v jednej línii.", "Pokrč lakte, klesni hrudníkom smerom k podlahe a zatlač späť hore.", "Ľahšia verzia je s rukami o lavičku alebo s kolenami na zemi."],
+  "Bulharský drep": ["Stehná, sedacie svaly", "Postav sa chrbtom k lavičke a priehlavok zadnej nohy polož na ňu.", "Prednou nohou kontrolovane klesni do výpadu a zatlač späť nahor.", "Začni bez záťaže; predné koleno drž nad chodidlom a boky smeruj dopredu."],
+  "Výstupy na lavičku": ["Stehná, sedacie svaly", "Postav sa pred nízku stabilnú lavičku a celé chodidlo polož na ňu.", "Zatlač cez prednú nohu, vystúp hore a pomaly zostúp späť.", "Neodrážaj sa zadnou nohou; zvoľ výšku, na ktorú vystúpiš bez straty rovnováhy."],
+  "Glute bridge": ["Sedacie svaly", "Ľahni si na chrbát, pokrč kolená a chodidlá polož na zem.", "Zatlač cez päty a zdvihni boky, potom ich pomaly spusti.", "V hornej polohe neprehýbaj spodný chrbát."],
+  "Asistované zhyby": ["Chrbát, bicepsy", "Nastav si primeranú dopomoc stroja, uchop hrazdu a stabilne sa opri o podložku.", "Stiahni ramená nadol a vytiahni hrudník smerom k hrazde. Kontrolovane sa spusti.", "Nehojdaj sa a začni s väčšou dopomocou, ak nevieš pohyb ovládať."],
+  "Príťahy jednoručky": ["Chrbát, bicepsy", "Jednou rukou a kolenom sa opri o lavičku, chrbát drž rovný.", "Voľnou rukou pritiahni jednoručku k boku a pomaly ju spusti.", "Rameno nevyťahuj k uchu a trupom sa neotáčaj."],
+  "Tlaky s jednoručkami na lavičke": ["Prsia, tricepsy", "Ľahni si na lavičku, jednoručky drž po stranách hrudníka.", "Vytlač činky nad hrudník a kontrolovane ich spusti späť.", "Začni s ľahšou váhou a zápästia drž nad lakťami."],
+  "Príťahy hornej kladky úzkym úchopom": ["Chrbát, bicepsy", "Sadni si pod hornú kladku a uchop úzke držadlo oboma rukami.", "Potiahni držadlo pred hrudník vedením lakťov nadol a pomaly vystri ruky späť.", "Nezakláňaj sa dozadu a neťahaj držadlo za hlavu."],
+  "Upažovanie na kladke": ["Bočná časť ramien", "Postav sa bokom ku spodnej kladke a rukou ďalej od stroja uchop držadlo.", "Zdvihni vystretú, mierne pokrčenú ruku do strany približne do výšky ramena a spusti ju.", "Začni s ľahkým odporom a nehýb trupom."],
+  "Upažovanie na stroji": ["Bočná časť ramien", "Sadni si k stroju a vonkajšiu stranu paží opri o podložky.", "Zdvihni lakte do strán a pomaly vráť ruky dole.", "Nezdvíhaj ramená k ušiam a používaj plynulý pohyb."],
+  "Tlaky na šikmom stroji": ["Horná časť pŕs, tricepsy", "Nastav sedadlo tak, aby rukoväti začínali pri hornej časti hrudníka.", "Vytlač rukoväti šikmo hore a kontrolovane ich vráť.", "Chrbát a lopatky nechaj opreté."],
+  "Tricepsové extenzie nad hlavou": ["Tricepsy", "Drž ľahkú jednoručku oboma rukami nad hlavou a lakte nasmeruj dopredu.", "Pokrč lakte a spusti činku za hlavu, potom ruky vystri späť.", "Nehýb lakťami do strán a nezačni ťažkou váhou."],
+  "Úzke kliky": ["Tricepsy, prsia", "Daj dlane o trochu užšie než ramená a spevni telo.", "Pokrč lakte blízko pri tele, klesni a vytlač sa späť.", "Začni s rukami o lavičku alebo s kolenami na zemi, ak je plná verzia ťažká."],
+  "Bicepsové zdvihy na kladke": ["Bicepsy", "Postav sa pred spodnú kladku, lakte nechaj pri tele.", "Pokrč lakte a potiahni držadlo k ramenám, potom ho pomaly spusti.", "Nehojdaj sa a drž zápästia rovné."],
+  "Bicepsové zdvihy s EZ tyčou": ["Bicepsy", "Uchop EZ tyč dlaňami dopredu a postav sa vzpriamene.", "Pokrč lakte a zdvihni tyč k hrudníku, potom ju kontrolovane spusti.", "Lakte nechaj pri bokoch a nepoužívaj švih."],
+  "Výpony v sede": ["Lýtka", "Sadni si k stroju, prednú časť chodidiel polož na plošinu a valec na stehná.", "Zdvihni päty, chvíľu vydrž a pomaly ich spusti.", "Pohyb rob cez členky bez odrážania."],
+  "Výpony na leg presse": ["Lýtka", "Sadni si do leg pressu a prednú časť chodidiel polož na spodný okraj platformy.", "Vystieraj a ohýbaj členky, aby sa platforma pohybovala len krátkym rozsahom.", "Kolenné kĺby nechaj takmer vystreté, ale nezamykaj ich; platformu bezpečne zaisti."],
+  "Výstupy na lavičku": ["Stehná, sedacie svaly", "Postav sa pred nízku stabilnú lavičku a celé chodidlo polož na ňu.", "Zatlač cez prednú nohu, vystúp hore a pomaly zostúp späť.", "Neodrážaj sa zadnou nohou; zvoľ výšku, na ktorú vystúpiš bez straty rovnováhy."],
+  "Plank": ["Stred tela", "Opri sa o predlaktia a špičky, lakte maj pod ramenami.", "Spevni brucho a sedacie svaly, telo drž v jednej línii a pokojne dýchaj.", "Ak sa prehýba chrbát, skráť výdrž alebo opri kolená."]
+};
+function guideFor(name) { return EXERCISE_GUIDES[name] || [exInfo(name).group, "Nastav si pohodlnú polohu a začni s ľahkou záťažou.", "Pohyb vykonávaj pomaly a plynulo v rozsahu, ktorý vieš kontrolovať.", "Ak cítiš bolesť alebo nevieš udržať techniku, prestaň a zníž záťaž."]; }
+function showExerciseInfo(name) {
+  overlayBackContent = overlay.innerHTML;
+  const [target, start, movement, cue] = guideFor(name);
+  const alternatives = exInfo(name).alternatives || [];
+  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><p class="eyebrow">SPRIEVODCA CVIKOM</p><h2>${esc(nameLabel(name))}</h2><p class="muted small">Zapájané svaly: ${esc(target)}</p></div><button class="sheet-close" data-action="back-overlay" aria-label="Späť">‹</button></div><ol class="guide-steps"><li>${esc(start)}</li><li>${esc(movement)}</li><li>${esc(cue)}</li></ol>${alternatives.length ? `<p class="section-title">MOŽNÉ ALTERNATÍVY</p><p class="muted small">${alternatives.map(nameLabel).map(esc).join(" · ")}</p>` : ""}<button class="button primary full" data-action="back-overlay">Späť k cvikom</button></section></div>`;
+}
 function planEditor(planId) {
   const plan = data.plans.find(item => item.id === planId);
   if (!plan) return;
   overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>Upraviť ${esc(plan.title)}</h2><p class="muted small">Vymeň, pridaj alebo odstráň cviky.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div>
-    <div id="editor-list">${plan.exercises.map((name, index) => { const ex = exInfo(name); return `<div class="exercise-row"><div class="exercise-copy"><strong>${esc(ex.name)}</strong><small>${esc(ex.group)} · ${ex.sets} × ${ex.min}–${ex.max}</small></div><button class="round-button" data-action="replace-exercise" data-id="${esc(plan.id)}" data-index="${index}" aria-label="Vymeniť cvik">↔</button><button class="round-button danger" data-action="remove-exercise" data-id="${esc(plan.id)}" data-index="${index}" aria-label="Odstrániť cvik">−</button></div>`; }).join("")}</div>
+    <div id="editor-list">${plan.exercises.map((name, index) => { const ex = exInfo(name); return `<div class="exercise-row"><div class="exercise-copy"><strong>${esc(nameLabel(name))}</strong><small>${esc(ex.group)} · ${ex.sets} × ${ex.min}–${ex.max}</small></div><button class="round-button" data-action="exercise-info" data-name="${esc(name)}" aria-label="Vysvetliť cvik">i</button><button class="round-button" data-action="replace-exercise" data-id="${esc(plan.id)}" data-index="${index}" aria-label="Vymeniť cvik">↔</button><button class="round-button danger" data-action="remove-exercise" data-id="${esc(plan.id)}" data-index="${index}" aria-label="Odstrániť cvik">−</button></div>`; }).join("")}</div>
     <div class="editor-actions"><button class="button secondary" data-action="add-exercise" data-id="${esc(plan.id)}">＋ Pridať cvik</button><button class="button primary" data-action="close-overlay">Hotovo</button></div>
     <p class="notice">Každý cvik má prednastavené 3 série po 8–12 opakovaní. Váhu zvoľ tak, aby si udržal/a pohodlnú techniku.</p>
   </section></div>`;
@@ -125,14 +207,16 @@ function exercisePicker(planId, index, mode) {
     const preferred = new Set([...(current.alternatives || []), ...LIBRARY.filter(item => item.group === current.group).map(item => item.name)]);
     choices = choices.sort((a, b) => Number(preferred.has(b.name)) - Number(preferred.has(a.name)));
   }
-  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>${mode === "add" ? "Pridať cvik" : "Vybrať alternatívu"}</h2><p class="muted small">Vyber cvik zo zoznamu.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div><div class="choice-list">${choices.map(item => `<button class="choice" data-action="choose-exercise" data-plan="${esc(planId)}" data-index="${index ?? ""}" data-mode="${mode}" data-name="${esc(item.name)}"><strong>${esc(item.name)}</strong><small>${esc(item.group)}</small></button>`).join("")}</div></section></div>`;
+  overlay.innerHTML = `<div class="overlay"><section class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><div><h2>${mode === "add" ? "Pridať cvik" : mode === "session" ? "Obmeniť cvik" : "Vybrať alternatívu"}</h2><p class="muted small">Vyber cvik zo zoznamu. Pri každom si môžeš otvoriť vysvetlenie.</p></div><button class="sheet-close" data-action="close-overlay" aria-label="Zavrieť">×</button></div><div class="choice-list">${choices.map(item => `<div class="choice-row"><div><strong>${esc(nameLabel(item.name))}</strong><small>${esc(item.group)}</small></div><button class="round-button" data-action="exercise-info" data-name="${esc(item.name)}" aria-label="Vysvetliť cvik">i</button><button class="button secondary" data-action="choose-exercise" data-plan="${esc(planId)}" data-index="${index ?? ""}" data-mode="${mode}" data-name="${esc(item.name)}">Vybrať</button></div>`).join("")}</div></section></div>`;
 }
 function startSession(planId) {
   const plan = data.plans.find(item => item.id === planId);
   if (!plan) return;
   activeSession = { planId, title: plan.title, exercises: plan.exercises.map(name => {
     const info = exInfo(name), last = previousSets(name);
-    return { name, group: info.group, min: info.min, max: info.max, targetSets: info.sets, sets: Array.from({ length: info.sets }, (_, index) => ({ weight: last[index]?.weight ?? last[0]?.weight ?? 0, reps: last[index]?.reps ?? info.min, done: false })) };
+    const count = Math.max(info.sets, last.length);
+    const targetSets = Math.max(info.sets, last.filter(set => !set.warmup).length);
+    return { name, group: info.group, min: info.min, max: info.max, targetSets, sets: Array.from({ length: count }, (_, index) => ({ weight: last[index]?.weight ?? last.at(-1)?.weight ?? 0, reps: last[index]?.reps ?? info.min, warmup: Boolean(last[index]?.warmup), done: false })) };
   }) };
   saveActiveSession();
   render();
@@ -147,22 +231,23 @@ function previousSets(name) {
 function nextSuggestion(exercise) {
   const last = previousSets(exercise.name);
   if (!last.length) return "Začni ľahko a nájdi pohodlnú techniku.";
-  if (last.length >= exercise.targetSets && last.every(set => Number(set.reps) >= exercise.max)) {
-    const increment = Math.max(...last.map(set => Number(set.weight) || 0)) < 20 ? 1 : 2.5;
+  const working = last.filter(set => !set.warmup);
+  if (working.length >= exercise.targetSets && working.every(set => Number(set.reps) >= exercise.max)) {
+    const increment = Math.max(...working.map(set => Number(set.weight) || 0)) < 20 ? 1 : 2.5;
     return `Minule si splnil/a cieľ. Skús +${fmt(increment)} kg.`;
   }
   return "Zopakuj minulú váhu a skús pridať opakovania.";
 }
 function renderSession() {
   const rows = activeSession.exercises.map((exercise, ei) => `<article class="card exercise-session">
-    <button class="exercise-toggle" data-action="collapse-exercise" data-index="${ei}"><span><strong>${esc(exercise.name)}</strong><small class="muted" style="display:block;margin-top:5px">${esc(exercise.group)} · ${exercise.targetSets} × ${exercise.min}–${exercise.max}</small></span><span>${exercise.collapsed ? "⌄" : "⌃"}</span></button>
-    ${exercise.collapsed ? "" : `<p class="suggestion">${esc(nextSuggestion(exercise))}</p>${previousSets(exercise.name).length ? `<p class="last-line">Minule: ${previousSets(exercise.name).map(set => `${fmt(set.weight)} kg × ${set.reps}`).join(" · ")}</p>` : ""}
-    <div class="set-head"><span>SÉRIA</span><span>KG</span><span>OPAK.</span><span>✓</span></div>
-    ${exercise.sets.map((set, si) => `<div class="set-row"><span class="set-index">${si + 1}</span><input class="field" inputmode="decimal" aria-label="Séria ${si + 1}, kilogramy" value="${esc(set.weight)}" data-session="${ei}" data-set="${si}" data-field="weight"><input class="field" inputmode="numeric" aria-label="Séria ${si + 1}, opakovania" value="${esc(set.reps)}" data-session="${ei}" data-set="${si}" data-field="reps"><button class="check-set ${set.done ? "done" : ""}" data-action="toggle-set" data-index="${ei}" data-set="${si}" aria-label="${set.done ? "Odškrtnúť" : "Označiť hotovú"}">${set.done ? "●" : "○"}</button></div>`).join("")}
+    <div class="exercise-session-title"><button class="exercise-toggle" data-action="collapse-exercise" data-index="${ei}"><span><strong>${esc(nameLabel(exercise.name))}</strong><small class="muted" style="display:block;margin-top:5px">${esc(exercise.group)} · ${exercise.targetSets} pracovné série · ${exercise.min}–${exercise.max} opak.</small></span><span>${exercise.collapsed ? "⌄" : "⌃"}</span></button><button class="round-button" data-action="exercise-info" data-name="${esc(exercise.name)}" aria-label="Vysvetliť cvik">i</button><button class="round-button" data-action="replace-exercise" data-id="${esc(activeSession.planId)}" data-index="${ei}" data-mode="session" aria-label="Obmeniť cvik">↔</button></div>
+    ${exercise.collapsed ? "" : `<p class="suggestion">${esc(nextSuggestion(exercise))}</p>${previousSets(exercise.name).length ? `<p class="last-line">Minule: ${previousSets(exercise.name).map((set, i) => `${set.warmup ? "Rozc." : `S${i + 1}`} ${fmt(set.weight)} kg × ${set.reps}`).join(" · ")}</p>` : ""}
+    <div class="set-head"><span>SÉRIA</span><span>KG</span><span>OPAK.</span><span>✓</span><span></span></div>
+    ${exercise.sets.map((set, si) => `<div class="set-row"><div class="set-index"><strong>${si + 1}</strong><button class="set-kind ${set.warmup ? "warmup" : ""}" data-action="toggle-warmup" data-index="${ei}" data-set="${si}" aria-label="${set.warmup ? "Rozcvičovacia séria; zmeniť na pracovnú" : "Pracovná séria; zmeniť na rozcvičovaciu"}" title="Prepnúť rozcvičovaciu alebo pracovnú sériu">${set.warmup ? "Rozc." : "Prac."}</button></div><input class="field" inputmode="decimal" aria-label="Séria ${si + 1}, kilogramy" value="${esc(set.weight)}" data-session="${ei}" data-set="${si}" data-field="weight"><input class="field" inputmode="numeric" aria-label="Séria ${si + 1}, opakovania" value="${esc(set.reps)}" data-session="${ei}" data-set="${si}" data-field="reps"><button class="check-set ${set.done ? "done" : ""}" data-action="toggle-set" data-index="${ei}" data-set="${si}" aria-label="${set.done ? "Odškrtnúť" : "Označiť hotovú"}">${set.done ? "●" : "○"}</button><button class="remove-set" data-action="remove-set" data-index="${ei}" data-set="${si}" aria-label="Odstrániť sériu" title="Odstrániť sériu" ${exercise.sets.length <= 1 ? "disabled" : ""}>−</button></div>`).join("")}
     <button class="add-set" data-action="add-set" data-index="${ei}">＋ Pridať sériu</button>`}
   </article>`).join("");
   const canFinish = activeSession.exercises.some(exercise => exercise.sets.some(set => set.done));
-  return `<section class="page"><div class="session-head"><p class="eyebrow">${esc(activeSession.title.toUpperCase())}</p><h1 class="session-title">Zapisuj série</h1><p class="muted small">Zaznač váhu a opakovania, potom sériu odškrtni.</p></div>${rows}<button class="button primary full" data-action="finish-session" ${canFinish ? "" : "disabled"}>Dokončiť tréning</button><button class="button ghost full" style="margin-top:8px" data-action="cancel-session">Zrušiť tréning</button></section>`;
+  return `<section class="page"><div class="session-head"><p class="eyebrow">${esc(activeSession.title.toUpperCase())}${testState.enabled ? ` · TEST ${esc(testWeekLabel().toUpperCase())}` : ""}</p><h1 class="session-title">Zapisuj série</h1><p class="muted small">Váhy z posledného tréningu sa predvyplnia. Prepni „Prac.“ na „Rozc.“ pri rozcvičovacej sérii.</p></div>${rows}<button class="button primary full" data-action="finish-session" ${canFinish ? "" : "disabled"}>Dokončiť tréning</button><button class="button ghost full" style="margin-top:8px" data-action="cancel-session">Zrušiť tréning</button></section>`;
 }
 function renderProgress() {
   const names = [...new Set([...data.records.flatMap(record => record.exercises.map(item => item.name)), ...data.plans.flatMap(plan => plan.exercises)])].sort();
@@ -191,6 +276,7 @@ function chartSvg(points) {
 function renderSettings() {
   return `<section class="page">${pageHeader("Nastavenia", "TVOJA SÉRIA")}
     <article class="card"><p class="section-title">TVOJE NASTAVENIE</p><div class="record-list"><div class="record-row"><span>Tréningy</span><strong>2× týždenne</strong></div><div class="record-row"><span>Typ</span><strong>Full body A/B</strong></div><div class="record-row"><span>Cieľ</span><strong>Svaly + chudnutie</strong></div><div class="record-row"><span>Jazyk</span><strong>Slovenčina</strong></div></div></article>
+    <section class="section"><p class="section-title">SKÚŠKA UKLADANIA</p><article class="card"><p class="muted small">Vyskúšaj uloženie série a návrat o týždeň. Skúška používa oddelené ukážkové údaje a tvoje skutočné tréningy nemení.</p>${testState.enabled ? `<div class="test-week-row"><strong>${esc(testWeekLabel())}</strong><div class="button-row"><button class="button secondary" data-action="test-prev-week">← Týždeň</button><button class="button secondary" data-action="test-next-week">Týždeň →</button></div><button class="button ghost full" style="margin-top:9px" data-action="end-test">Ukončiť skúšku a vrátiť sa k mojim tréningom</button></div>` : `<button class="button secondary full" data-action="start-test">Spustiť testovací režim</button>`}</article></section>
     <section class="section"><p class="section-title">TVOJE ÚDAJE</p><article class="card"><p class="storage-status"><span class="green-dot"></span><span id="persistence-status">${esc(persistence)}</span></p><p class="muted small">Tréningy sa ukladajú na tomto iPhone. Aplikácia neposiela tvoje tréningové údaje na server.</p><div class="button-row"><button class="button secondary" data-action="export-backup">Uložiť zálohu</button><button class="button ghost" data-action="import-backup">Obnoviť zálohu</button></div></article></section>
     <section class="section"><p class="section-title">INŠTALÁCIA</p><article class="card callout">V Safari otvor stránku aplikácie, ťukni na <strong>Zdieľať</strong> a vyber <strong>Pridať na plochu</strong>. Potom ju otvor ikonou „Séria“. Po prvom načítaní funguje aj bez internetu.</article></section>
     <section class="section"><p class="section-title">O APLIKÁCII</p><article class="card callout">Dva upraviteľné full-body plány, checklist sérií, návrh progresu, osobné rekordy a voliteľné meranie hmotnosti.</article></section>
@@ -208,9 +294,9 @@ function showToast(message) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => item.remove(), 2300);
 }
 function finishSession() {
-  const exercises = activeSession.exercises.map(exercise => ({ name: exercise.name, sets: exercise.sets.filter(set => set.done).map(set => ({ weight: numberValue(set.weight), reps: numberValue(set.reps) })) })).filter(item => item.sets.length);
+  const exercises = activeSession.exercises.map(exercise => ({ name: exercise.name, sets: exercise.sets.filter(set => set.done).map(set => ({ weight: numberValue(set.weight), reps: numberValue(set.reps), warmup: Boolean(set.warmup) })) })).filter(item => item.sets.length);
   if (!exercises.length) return;
-  data.records.push({ id: crypto.randomUUID(), date: new Date().toISOString(), planId: activeSession.planId, planName: activeSession.title, exercises });
+  data.records.push({ id: crypto.randomUUID(), date: simulatedNow().toISOString(), planId: activeSession.planId, planName: activeSession.title, exercises });
   activeSession = null; saveActiveSession(); tab = "home"; persist(); render(); showToast("Tréning sa uložil do tohto iPhonu.");
 }
 function exportBackup() {
@@ -244,21 +330,43 @@ document.addEventListener("click", event => {
   if (action === "start-plan") startSession(id);
   else if (action === "edit-plan") planEditor(id);
   else if (action === "close-overlay") closeOverlay();
-  else if (action === "replace-exercise") exercisePicker(id, Number(index), "replace");
+  else if (action === "back-overlay") { overlay.innerHTML = overlayBackContent; overlayBackContent = ""; }
+  else if (action === "exercise-info") showExerciseInfo(name);
+  else if (action === "replace-exercise") exercisePicker(id, Number(index), mode || "replace");
   else if (action === "add-exercise") exercisePicker(id, null, "add");
   else if (action === "choose-exercise") {
     const plan = data.plans.find(item => item.id === button.dataset.plan);
-    if (plan) { if (mode === "add") plan.exercises.push(name); else plan.exercises[Number(index)] = name; persist(); }
-    planEditor(button.dataset.plan);
+    if (mode === "session" && activeSession) {
+      const info = exInfo(name), last = previousSets(name), count = Math.max(info.sets, last.length), targetSets = Math.max(info.sets, last.filter(set => !set.warmup).length);
+      activeSession.exercises[Number(index)] = { name, group: info.group, min: info.min, max: info.max, targetSets, sets: Array.from({ length: count }, (_, setIndex) => ({ weight: last[setIndex]?.weight ?? last.at(-1)?.weight ?? 0, reps: last[setIndex]?.reps ?? info.min, warmup: Boolean(last[setIndex]?.warmup), done: false })) };
+      saveActiveSession(); closeOverlay(); render(); showToast("Cvik sa zmenil iba v tomto tréningu.");
+    } else {
+      if (plan) { if (mode === "add") plan.exercises.push(name); else plan.exercises[Number(index)] = name; persist(); }
+      planEditor(button.dataset.plan);
+    }
   }
   else if (action === "remove-exercise") {
     const plan = data.plans.find(item => item.id === id); if (plan) { plan.exercises.splice(Number(index), 1); persist(); planEditor(id); }
   }
   else if (action === "collapse-exercise") { activeSession.exercises[Number(index)].collapsed = !activeSession.exercises[Number(index)].collapsed; saveActiveSession(); render(); }
   else if (action === "toggle-set") { const target = activeSession.exercises[Number(index)].sets[Number(set)]; target.done = !target.done; saveActiveSession(); render(); }
-  else if (action === "add-set") { const exercise = activeSession.exercises[Number(index)]; const previous = exercise.sets.at(-1); exercise.sets.push({ weight: previous?.weight ?? 0, reps: exercise.min, done: false }); saveActiveSession(); render(); }
+  else if (action === "toggle-warmup") {
+    const exercise = activeSession.exercises[Number(index)], target = exercise.sets[Number(set)];
+    target.warmup = !target.warmup;
+    if (target.warmup && exercise.sets.filter(item => !item.warmup).length < exercise.targetSets) {
+      const previous = [...exercise.sets].reverse().find(item => !item.warmup);
+      exercise.sets.push({ weight: previous?.weight ?? 0, reps: exercise.min, warmup: false, done: false });
+    }
+    saveActiveSession(); render();
+  }
+  else if (action === "add-set") { const exercise = activeSession.exercises[Number(index)]; const previous = exercise.sets.at(-1); exercise.sets.push({ weight: previous?.weight ?? 0, reps: exercise.min, warmup: false, done: false }); saveActiveSession(); render(); }
+  else if (action === "remove-set") { const exercise = activeSession.exercises[Number(index)]; if (exercise.sets.length > 1) exercise.sets.splice(Number(set), 1); saveActiveSession(); render(); }
   else if (action === "finish-session") finishSession();
   else if (action === "cancel-session") { activeSession = null; saveActiveSession(); render(); }
+  else if (action === "start-test") beginTestMode();
+  else if (action === "test-prev-week") shiftTestWeek(-1);
+  else if (action === "test-next-week") shiftTestWeek(1);
+  else if (action === "end-test") endTestMode();
   else if (action === "add-weigh-in") showWeightSheet();
   else if (action === "save-weigh-in") {
     const kg = numberValue(document.querySelector("#weight-entry")?.value);
